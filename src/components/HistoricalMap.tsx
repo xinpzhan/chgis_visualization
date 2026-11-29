@@ -1,0 +1,361 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import maplibregl from 'maplibre-gl';
+import { Compass, Loader2 } from 'lucide-react';
+import type { FlyToTarget, HistoricalPlace, HoverTip } from '../types';
+import {
+  type TownTuple,
+  type TownYear,
+  isTownYear,
+  loadTownsForYear,
+  townTupleToPlace,
+} from '../data/townsStore';
+import {
+  CHINA_INITIAL_CENTER,
+  CHINA_INITIAL_ZOOM,
+  INTERACTIVE_POINT_LAYERS,
+  LOCAL_IDEOGRAPH_FONT_FAMILY,
+  MAP_MAX_BOUNDS,
+  MAP_MAX_ZOOM,
+  MAP_MIN_ZOOM,
+  TOWN_DISPLAY_MIN_ZOOM,
+  TOWN_LOAD_MIN_ZOOM,
+  createBasemapStyle,
+  getTownLayerIds,
+} from '../map/mapConfig';
+import {
+  addHistoricalSourcesAndLayers,
+  addTownYearSourceAndLayers,
+  applySelectedPlaceHighlight,
+  applyYearFilters,
+} from '../map/mapLayers';
+import {
+  featureToHoverTip,
+  pointFeatureToPlace,
+  polygonFeatureToPlace,
+  townTupleToHoverTip,
+} from '../map/mapFeatureMapper';
+
+interface HistoricalMapProps {
+  year: number;
+  selectedPlace: HistoricalPlace | null;
+  flyToTarget: FlyToTarget | null;
+  onSelectPlace: (place: HistoricalPlace) => void;
+  onMapReady: () => void;
+}
+
+export const HistoricalMap: React.FC<HistoricalMapProps> = ({
+  year,
+  selectedPlace,
+  flyToTarget,
+  onSelectPlace,
+  onMapReady,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const loadedRef = useRef(false);
+  const hoveredPrefIdRef = useRef<string | number | null>(null);
+  const loadedTownYearsRef = useRef<Set<TownYear>>(new Set());
+  const loadingTownYearsRef = useRef<Set<TownYear>>(new Set());
+  const townTuplesRef = useRef<Partial<Record<TownYear, TownTuple[]>>>({});
+  const [isTiltedOrRotated, setIsTiltedOrRotated] = useState(false);
+  const [loadingTownYear, setLoadingTownYear] = useState<TownYear | null>(null);
+  const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
+
+  const onSelectPlaceRef = useRef(onSelectPlace);
+  onSelectPlaceRef.current = onSelectPlace;
+
+  const yearRef = useRef(year);
+  yearRef.current = year;
+
+  const ensureTownYearLoaded = useCallback((map: maplibregl.Map, townYear: TownYear) => {
+    if (
+      !loadedRef.current ||
+      loadedTownYearsRef.current.has(townYear) ||
+      loadingTownYearsRef.current.has(townYear)
+    ) {
+      return;
+    }
+
+    loadingTownYearsRef.current.add(townYear);
+    setLoadingTownYear(townYear);
+
+    loadTownsForYear(townYear)
+      .then((tuples) => {
+        if (mapRef.current !== map || !loadedRef.current) return;
+        townTuplesRef.current[townYear] = tuples;
+        addTownYearSourceAndLayers(map, townYear, tuples, yearRef.current === townYear);
+        loadedTownYearsRef.current.add(townYear);
+      })
+      .catch((err) => {
+        console.error(`Failed to load ${townYear} town layer:`, err);
+      })
+      .finally(() => {
+        loadingTownYearsRef.current.delete(townYear);
+        setLoadingTownYear((curr) => (curr === townYear ? null : curr));
+      });
+  }, []);
+
+  const handleResetTopDown = useCallback(() => {
+    mapRef.current?.easeTo({
+      pitch: 0,
+      bearing: 0,
+      duration: 450,
+    });
+  }, []);
+
+  // Initialize MapLibre GL map
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      center: CHINA_INITIAL_CENTER,
+      zoom: CHINA_INITIAL_ZOOM,
+      minZoom: MAP_MIN_ZOOM,
+      maxZoom: MAP_MAX_ZOOM,
+      maxBounds: MAP_MAX_BOUNDS,
+      localIdeographFontFamily: LOCAL_IDEOGRAPH_FONT_FAMILY,
+      style: createBasemapStyle(),
+    });
+
+    map.addControl(
+      new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }),
+      'top-right'
+    );
+    map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'top-right');
+
+    const clearHoveredPolygon = () => {
+      if (hoveredPrefIdRef.current !== null) {
+        map.setFeatureState(
+          { source: 'pref-polygons', id: hoveredPrefIdRef.current },
+          { hover: false }
+        );
+        hoveredPrefIdRef.current = null;
+      }
+    };
+
+    const syncCameraOrientation = () => {
+      const tiltedOrRotated = map.getPitch() > 0.5 || Math.abs(map.getBearing()) > 0.5;
+      setIsTiltedOrRotated((prev) => (prev === tiltedOrRotated ? prev : tiltedOrRotated));
+    };
+
+    const handleZoomEnd = () => {
+      const yr = yearRef.current;
+      if (isTownYear(yr) && map.getZoom() >= TOWN_LOAD_MIN_ZOOM) {
+        ensureTownYearLoaded(map, yr);
+      }
+    };
+
+    const queryActiveTownHit = (point: maplibregl.Point) => {
+      const yr = yearRef.current;
+      if (!isTownYear(yr) || map.getZoom() < TOWN_DISPLAY_MIN_ZOOM) return null;
+      const { dotsId, labelsId } = getTownLayerIds(yr);
+      const townLayers = [dotsId, labelsId].filter((id) => map.getLayer(id));
+      if (townLayers.length === 0) return null;
+      const hits = map.queryRenderedFeatures(point, { layers: townLayers });
+      if (hits.length === 0) return null;
+      const idx = Number(hits[0].properties?.i);
+      const tuple = townTuplesRef.current[yr]?.[idx];
+      if (!tuple) return null;
+      return { yr, idx, tuple };
+    };
+
+    map.on('pitch', syncCameraOrientation);
+    map.on('rotate', syncCameraOrientation);
+    map.on('moveend', syncCameraOrientation);
+    map.on('zoomend', handleZoomEnd);
+
+    map.on('load', () => {
+      const yr = yearRef.current;
+      addHistoricalSourcesAndLayers(map, yr);
+
+      // Unified hover interaction prioritizing point seats over prefecture polygons
+      map.on('mousemove', (e) => {
+        const activePointLayers = INTERACTIVE_POINT_LAYERS.filter((id) => map.getLayer(id));
+        const pointHits = map.queryRenderedFeatures(e.point, { layers: activePointLayers });
+        const pgnHits = map.getLayer('pref-fill')
+          ? map.queryRenderedFeatures(e.point, { layers: ['pref-fill'] })
+          : [];
+
+        if (pgnHits.length > 0 && pgnHits[0].id !== undefined) {
+          const featId = pgnHits[0].id;
+          if (hoveredPrefIdRef.current !== null && hoveredPrefIdRef.current !== featId) {
+            map.setFeatureState(
+              { source: 'pref-polygons', id: hoveredPrefIdRef.current },
+              { hover: false }
+            );
+          }
+          hoveredPrefIdRef.current = featId;
+          map.setFeatureState({ source: 'pref-polygons', id: featId }, { hover: true });
+        } else {
+          clearHoveredPolygon();
+        }
+
+        if (pointHits.length > 0) {
+          const hit = pointHits[0];
+          const defaultType = hit.layer.id.startsWith('county') ? '县' : '州府';
+          map.getCanvas().style.cursor = 'pointer';
+          const tip = featureToHoverTip(hit, e.point, defaultType);
+          if (tip) setHoverTip(tip);
+          return;
+        }
+
+        const townHit = queryActiveTownHit(e.point);
+        if (townHit) {
+          map.getCanvas().style.cursor = 'pointer';
+          setHoverTip(townTupleToHoverTip(townHit.tuple, e.point));
+          return;
+        }
+
+        if (pgnHits.length > 0) {
+          map.getCanvas().style.cursor = 'pointer';
+          const tip = featureToHoverTip(pgnHits[0], e.point, '州府');
+          if (tip) setHoverTip(tip);
+          return;
+        }
+
+        map.getCanvas().style.cursor = '';
+        setHoverTip(null);
+      });
+
+      map.getCanvas().addEventListener('mouseleave', () => {
+        clearHoveredPolygon();
+        map.getCanvas().style.cursor = '';
+        setHoverTip(null);
+      });
+
+      // Unified click handler prioritizing pref/county points, then town points, then polygons
+      map.on('click', (e) => {
+        const activePointLayers = INTERACTIVE_POINT_LAYERS.filter((id) => map.getLayer(id));
+        const pointHits = map.queryRenderedFeatures(e.point, { layers: activePointLayers });
+        if (pointHits.length > 0) {
+          onSelectPlaceRef.current(pointFeatureToPlace(pointHits[0]));
+          return;
+        }
+
+        const townHit = queryActiveTownHit(e.point);
+        if (townHit) {
+          onSelectPlaceRef.current(townTupleToPlace(townHit.tuple, townHit.yr, townHit.idx));
+          return;
+        }
+
+        const pgnHits = map.queryRenderedFeatures(e.point, { layers: ['pref-fill'] });
+        if (pgnHits.length > 0) {
+          onSelectPlaceRef.current(polygonFeatureToPlace(pgnHits[0], e.lngLat));
+        }
+      });
+
+      loadedRef.current = true;
+      if (isTownYear(yr) && map.getZoom() >= TOWN_LOAD_MIN_ZOOM) {
+        ensureTownYearLoaded(map, yr);
+      }
+      onMapReady();
+    });
+
+    mapRef.current = map;
+
+    return () => {
+      loadedRef.current = false;
+      loadedTownYearsRef.current.clear();
+      loadingTownYearsRef.current.clear();
+      map.off('pitch', syncCameraOrientation);
+      map.off('rotate', syncCameraOrientation);
+      map.off('moveend', syncCameraOrientation);
+      map.off('zoomend', handleZoomEnd);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [onMapReady, ensureTownYearLoaded]);
+
+  // Update GPU filters instantaneously whenever `year` changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+
+    applyYearFilters(map, year);
+
+    // Debounce lazy loading when scrubbing across 1820 or 1911 at close zoom
+    if (
+      isTownYear(year) &&
+      map.getZoom() >= TOWN_LOAD_MIN_ZOOM &&
+      !loadedTownYearsRef.current.has(year)
+    ) {
+      const timer = window.setTimeout(() => {
+        if (mapRef.current === map && loadedRef.current && yearRef.current === year) {
+          ensureTownYearLoaded(map, year);
+        }
+      }, 120);
+      return () => window.clearTimeout(timer);
+    }
+  }, [year, ensureTownYearLoaded]);
+
+  // Highlight selected place & pin
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+
+    if (selectedPlace && selectedPlace.layer === 'town' && isTownYear(selectedPlace.beg)) {
+      ensureTownYearLoaded(map, selectedPlace.beg);
+    }
+
+    applySelectedPlaceHighlight(map, selectedPlace, year);
+  }, [selectedPlace, year, ensureTownYearLoaded]);
+
+  // Smooth flyTo when triggered from search or history card
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyToTarget) return;
+    map.flyTo({
+      center: [flyToTarget.lon, flyToTarget.lat],
+      zoom: flyToTarget.zoom,
+      duration: 900,
+      essential: true,
+    });
+  }, [flyToTarget]);
+
+  return (
+    <div className="relative w-full h-full">
+      <div ref={containerRef} className="w-full h-full" />
+
+      {loadingTownYear !== null && (
+        <div className="pointer-events-none fixed bottom-[142px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#8b7355]/30 bg-[#faf6ee]/95 backdrop-blur-md shadow-md text-xs text-[#4a3e33]">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e]" />
+          <span>正在加载 {loadingTownYear} 年村镇微点…</span>
+        </div>
+      )}
+
+      {isTiltedOrRotated && (
+        <button
+          type="button"
+          onClick={handleResetTopDown}
+          title="回到垂直俯视视角"
+          aria-label="恢复俯视，回到垂直俯视视角"
+          className="absolute top-[198px] right-4 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#9e3b2e]/45 bg-[#faf6ee]/95 hover:bg-[#f4e8e4] active:scale-[0.98] text-[#9e3b2e] hover:text-[#7e2b20] text-xs font-medium shadow-[0_4px_16px_rgba(44,36,29,0.16)] backdrop-blur-md transition-all cursor-pointer"
+        >
+          <Compass className="w-3.5 h-3.5 shrink-0" />
+          <span>恢复俯视</span>
+        </button>
+      )}
+
+      {hoverTip && (
+        <div
+          className="pointer-events-none fixed z-20 max-w-64 px-2.5 py-1.5 rounded-lg bg-[#2c241d]/90 text-[#faf6ee] text-xs shadow-md backdrop-blur-xs"
+          style={{
+            left: hoverTip.x + 14,
+            top: hoverTip.y - 12,
+          }}
+        >
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium">{hoverTip.name}</span>
+            <span className="text-[10px] text-[#d9c7ae]">{hoverTip.type}</span>
+          </div>
+          {hoverTip.presLoc && (
+            <div className="mt-0.5 text-[11px] text-[#e8d5b7] leading-tight truncate">
+              {hoverTip.presLoc}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

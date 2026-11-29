@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build & TypeScript caches
+dist/
+*.tsbuildinfo
+
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Raw / local source archives (processed assets live in public/data/)
+data/raw/
+data/tgaz/
+
+# Environment & logs
+.env
+.env.*
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

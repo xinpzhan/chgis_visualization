@@ -1,0 +1,215 @@
+import React, { useState, useMemo, useRef, useEffect, useDeferredValue } from 'react';
+import { Search, X, MapPin, Clock, Loader2 } from 'lucide-react';
+import type { HistoricalPlace } from '../types';
+import { formatYearCompact } from '../data/dynasties';
+import {
+  TOWN_YEARS,
+  type TownTuple,
+  type TownYear,
+  getCachedTowns,
+  isTownYear,
+  loadTownsForYear,
+} from '../data/townsStore';
+import { getPlaceTypeLabel, searchPlaces } from '../utils/placeSearch';
+
+interface SearchBoxProps {
+  places: HistoricalPlace[];
+  year: number;
+  onSelectPlace: (place: HistoricalPlace) => void;
+}
+
+export const SearchBox: React.FC<SearchBoxProps> = ({ places, year, onSelectPlace }) => {
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const [focused, setFocused] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [townsByYear, setTownsByYear] = useState<Partial<Record<TownYear, TownTuple[]>>>(() => ({
+    1820: getCachedTowns(1820),
+    1911: getCachedTowns(1911),
+  }));
+  const [loadingTowns, setLoadingTowns] = useState(false);
+  const townLoadStartedRef = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Lazily load 1820/1911 village index on first search interaction so initial page load stays fast
+  useEffect(() => {
+    if ((!focused && !query.trim()) || townLoadStartedRef.current) return;
+    townLoadStartedRef.current = true;
+
+    const order: readonly TownYear[] = isTownYear(year)
+      ? [year, year === 1911 ? 1820 : 1911]
+      : [...TOWN_YEARS].reverse();
+
+    let cancelled = false;
+    setLoadingTowns(true);
+
+    Promise.all(
+      order.map((ty) =>
+        loadTownsForYear(ty).then((tuples) => {
+          if (!cancelled) {
+            setTownsByYear((prev) => (prev[ty] === tuples ? prev : { ...prev, [ty]: tuples }));
+          }
+        })
+      )
+    )
+      .catch((err) => {
+        console.error('Failed to lazy-load town search index:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingTowns(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [focused, query, year]);
+
+  const results = useMemo(
+    () => searchPlaces(places, townsByYear, deferredQuery, year),
+    [places, townsByYear, deferredQuery, year]
+  );
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query]);
+
+  const handleSelect = (place: HistoricalPlace) => {
+    onSelectPlace(place);
+    setQuery(place.name);
+    setFocused(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!focused || results.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev + 1) % results.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIndex((prev) => (prev - 1 + results.length) % results.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSelect(results[activeIndex].place);
+    } else if (e.key === 'Escape') {
+      setFocused(false);
+    }
+  };
+
+  const showDropdown = focused && query.trim().length > 0;
+
+  return (
+    <div ref={containerRef} className="pointer-events-auto relative w-full sm:w-88">
+      <div className="flex items-center rounded-xl border border-[#8b7355]/30 bg-[#faf6ee]/95 backdrop-blur-md shadow-[0_4px_20px_rgba(44,36,29,0.14)] px-3.5 py-2.5 focus-within:border-[#9e3b2e]/60 focus-within:ring-2 focus-within:ring-[#9e3b2e]/15 transition-all">
+        <Search className="w-4 h-4 text-[#7c6b5b] shrink-0 mr-2.5" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setFocused(true);
+          }}
+          onFocus={() => setFocused(true)}
+          onKeyDown={handleKeyDown}
+          placeholder="搜索历史地名或今地名（如 长安、临安、西安）"
+          aria-label="搜索历史地名或今地名"
+          className="w-full bg-transparent text-sm text-[#2c241d] placeholder:text-[#8c7b6a] focus:outline-none"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setFocused(true);
+            }}
+            aria-label="清空搜索"
+            className="p-0.5 rounded-md text-[#7c6b5b] hover:text-[#2c241d] hover:bg-[#e8decb] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {showDropdown && (
+        <div className="absolute left-0 right-0 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-[#8b7355]/30 bg-[#faf6ee]/98 backdrop-blur-md shadow-[0_10px_30px_rgba(44,36,29,0.18)] divide-y divide-[#8b7355]/15 z-30">
+          {results.length === 0 ? (
+            <div className="px-4 py-3.5 text-xs text-[#7c6b5b] flex items-center gap-2">
+              {loadingTowns && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e] shrink-0" />}
+              <span>
+                {loadingTowns
+                  ? `正在加载 1820/1911 村镇索引以匹配「${query}」…`
+                  : `未找到匹配「${query}」的历史地名`}
+              </span>
+            </div>
+          ) : (
+            results.map(({ place, isCurrent, matchedByModern }, idx) => (
+              <button
+                key={place.id}
+                type="button"
+                onClick={() => handleSelect(place)}
+                onMouseEnter={() => setActiveIndex(idx)}
+                className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors cursor-pointer ${
+                  idx === activeIndex ? 'bg-[#efe7d6]' : 'hover:bg-[#f4eee1]'
+                }`}
+              >
+                <MapPin
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${
+                    place.layer === 'prefecture'
+                      ? 'text-[#9e3b2e]'
+                      : place.layer === 'county'
+                        ? 'text-[#8c6b48]'
+                        : 'text-[#8d7860]'
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <span className="font-medium text-sm text-[#2c241d] truncate">
+                        {place.name}
+                      </span>
+                      <span className="text-[11px] px-1.5 py-0.2 rounded bg-[#e5d9c3] text-[#5c4f42] shrink-0">
+                        {getPlaceTypeLabel(place.type, place.layer)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {matchedByModern && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#b87c4c]/15 text-[#8a5528]">
+                          今地匹配
+                        </span>
+                      )}
+                      {isCurrent && (
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#5a7d4c]/15 text-[#436137]">
+                          当前年份
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5 text-[11px] text-[#7c6b5b]">
+                    <span className="truncate">
+                      {place.parentName
+                        ? `隶属 ${place.parentName} · ${place.presLoc || place.namePy}`
+                        : place.presLoc || place.namePy}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono shrink-0">
+                      <Clock className="w-3 h-3" />
+                      {formatYearCompact(place.beg)}–{formatYearCompact(place.end)}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

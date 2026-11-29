@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+:root {
+  --ink-primary: #2c241d;
+  --ink-secondary: #5c4f42;
+  --parchment-bg: rgba(250, 246, 238, 0.94);
+  --parchment-border: rgba(139, 115, 85, 0.28);
+  --accent-vermilion: #9e3b2e;
+  --accent-ochre: #b87c4c;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+.font-serif-cn {
+  font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+}
+
+/* Position top-right map controls below the floating header bar */
+.maplibregl-ctrl-top-right {
+  top: 56px !important;
+  right: 6px !important;
+}
+
+/* MapLibre attribution & controls subtle antique styling */
+.maplibregl-ctrl-group {
+  background: var(--parchment-bg) !important;
+  border: 1px solid var(--parchment-border) !important;
+  box-shadow: 0 2px 10px rgba(44, 36, 29, 0.12) !important;
+  backdrop-filter: blur(8px);
+}
+
+.maplibregl-ctrl-group button {
+  color: var(--ink-primary) !important;
+}
+
+.maplibregl-ctrl-scale {
+  background: rgba(250, 246, 238, 0.86) !important;
+  border-color: rgba(139, 115, 85, 0.65) !important;
+  color: var(--ink-secondary) !important;
+  backdrop-filter: blur(6px);
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(250, 246, 238, 0.78) !important;
+  color: #5c4f42 !important;
+  font-size: 11px !important;
+}
+
+/* Custom range slider for timeline */
+input[type="range"].timeline-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].timeline-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(158, 59, 46, 0.22), rgba(184, 124, 76, 0.35), rgba(158, 59, 46, 0.25));
+  border: 1px solid rgba(139, 115, 85, 0.28);
+}
+
+input[type="range"].timeline-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #9e3b2e;
+  border: 2.5px solid #faf6ee;
+  box-shadow: 0 1px 6px rgba(44, 36, 29, 0.35);
+  margin-top: -7px;
+  transition: transform 0.12s ease;
+}
+
+input[type="range"].timeline-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].timeline-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(184, 124, 76, 0.3);
+  border: 1px solid rgba(139, 115, 85, 0.28);
+}
+
+input[type="range"].timeline-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #9e3b2e;
+  border: 2.5px solid #faf6ee;
+  box-shadow: 0 1px 6px rgba(44, 36, 29, 0.35);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
