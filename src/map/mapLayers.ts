@@ -22,20 +22,21 @@ export function addHistoricalSourcesAndLayers(
   initialYear: number
 ): void {
   const timeFilter = createTimeFilter(initialYear);
+  const baseUrl = import.meta.env.BASE_URL;
 
   map.addSource('pref-polygons', {
     type: 'geojson',
-    data: '/data/pref_polygons.geojson',
+    data: `${baseUrl}data/pref_polygons.geojson`,
   });
 
   map.addSource('pref-points', {
     type: 'geojson',
-    data: '/data/pref_points.geojson',
+    data: `${baseUrl}data/pref_points.geojson`,
   });
 
   map.addSource('county-points', {
     type: 'geojson',
-    data: '/data/county_points.geojson',
+    data: `${baseUrl}data/county_points.geojson`,
   });
 
   map.addSource('selected-pin', {

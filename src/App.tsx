@@ -20,9 +20,10 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
+    const baseUrl = import.meta.env.BASE_URL;
     Promise.all([
-      fetch('/data/search_index.json').then((r) => r.json()),
-      fetch('/data/coverage_report.json').then((r) => r.json()),
+      fetch(`${baseUrl}data/search_index.json`).then((r) => r.json()),
+      fetch(`${baseUrl}data/coverage_report.json`).then((r) => r.json()),
     ])
       .then(([indexData, reportData]) => {
         if (cancelled) return;

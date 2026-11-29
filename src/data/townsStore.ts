@@ -41,7 +41,7 @@ export async function loadTownsForYear(year: TownYear): Promise<TownTuple[]> {
   const existing = inflight.get(year);
   if (existing) return existing;
 
-  const promise = fetch(`/data/towns_${year}.json`)
+  const promise = fetch(`${import.meta.env.BASE_URL}data/towns_${year}.json`)
     .then((res) => {
       if (!res.ok) {
         throw new Error(`Failed to load towns_${year}.json (${res.status})`);

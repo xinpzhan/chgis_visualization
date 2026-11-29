@@ -2,6 +2,8 @@
 
 An interactive web atlas for exploring Chinese historical administrative divisions, seat locations, and place names from **221 BCE to 1911 CE** (Qin through late Qing), built with React, TypeScript, Tailwind CSS, and MapLibre GL using **Harvard–Fudan CHGIS v6** datasets.
 
+**Live Demo**: https://xinpzhan.github.io/chgis_visualization/
+
 ## Features
 
 - **Borderless Natural Terrain Basemap**: Renders Esri World Physical and World Hillshade tiles without modern administrative boundaries to avoid anachronistic border confusion.
