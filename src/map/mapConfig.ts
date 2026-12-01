@@ -1,14 +1,31 @@
 import type maplibregl from 'maplibre-gl';
 import type { TownYear } from '../data/townsStore';
 
-export const CHINA_INITIAL_CENTER: [number, number] = [108.5, 34.2];
-export const CHINA_INITIAL_ZOOM = 4.5;
-export const MAP_MIN_ZOOM = 3;
-export const MAP_MAX_ZOOM = 13;
-export const MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
-  [60, 5],
-  [150, 60],
+// Covers the full 1911 CHGIS extent (71.95°E–135.10°E, 18.16°N–53.56°N) with balanced margin,
+// while also keeping 1820's extended frontier regions visible on standard desktop viewports.
+export const CHINA_INITIAL_BOUNDS: [[number, number], [number, number]] = [
+  [71.0, 17.0],
+  [136.5, 54.5],
 ];
+export const MAP_MIN_ZOOM = 1.5;
+export const MAP_MAX_ZOOM = 13;
+// Wide enough to allow fitBounds + bottom timeline padding on ultrawide desktop and portrait mobile
+// without MapLibre clamping the zoom inward.
+export const MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [20, -45],
+  [180, 78],
+];
+
+/**
+ * Returns responsive viewport padding (in px) so the initial full-extent fit
+ * stays clear of the top search/header bars and the bottom floating TimelineBar.
+ */
+export function getInitialFitPadding(viewportWidth: number): maplibregl.PaddingOptions {
+  if (viewportWidth < 640) {
+    return { top: 72, right: 16, bottom: 176, left: 16 };
+  }
+  return { top: 64, right: 56, bottom: 164, left: 48 };
+}
 
 export const LOCAL_IDEOGRAPH_FONT_FAMILY =
   '"PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';

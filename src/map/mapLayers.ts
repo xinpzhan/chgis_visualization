@@ -141,19 +141,19 @@ export function addHistoricalSourcesAndLayers(
     },
   });
 
-  // 5. Regular Prefecture Seats (Dots visible from zoom 3.5; labels from zoom 5.2)
+  // 5. Regular Prefecture Seats (Dots visible from overview zoom 2.0; labels from zoom 5.2)
   map.addLayer({
     id: 'pref-tier2-dots',
     type: 'circle',
     source: 'pref-points',
-    minzoom: 3.5,
+    minzoom: 2.0,
     filter: createTierTimeFilter(initialYear, 2),
     paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3.5, 1.8, 5.2, 2.5, 8, 4.2],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 2.5, 1.5, 3.5, 1.8, 5.2, 2.5, 8, 4.2],
       'circle-color': '#faf6ee',
       'circle-stroke-color': '#8a482d',
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3.5, 1.0, 5.2, 1.5],
-      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 3.5, 0.72, 5.2, 0.95],
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0.58, 3.5, 0.72, 5.2, 0.95],
     },
   });
 
@@ -185,10 +185,10 @@ export function addHistoricalSourcesAndLayers(
     id: 'pref-tier1-dots',
     type: 'circle',
     source: 'pref-points',
-    minzoom: 3,
+    minzoom: 1.5,
     filter: createTierTimeFilter(initialYear, 1),
     paint: {
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 3.5, 3.2, 7, 5.2],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 2.4, 3.5, 3.2, 7, 5.2],
       'circle-color': '#9e3b2e',
       'circle-stroke-color': '#faf6ee',
       'circle-stroke-width': 1.6,
@@ -199,12 +199,12 @@ export function addHistoricalSourcesAndLayers(
     id: 'pref-tier1-labels',
     type: 'symbol',
     source: 'pref-points',
-    minzoom: 3,
+    minzoom: 1.5,
     filter: createTierTimeFilter(initialYear, 1),
     layout: {
       'text-field': DUAL_LABEL_TEXT_FIELD,
       'text-font': ['Noto Sans Regular'],
-      'text-size': ['interpolate', ['linear'], ['zoom'], 3.5, 11.5, 6, 13.5, 9, 15.5],
+      'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 3.5, 11.5, 6, 13.5, 9, 15.5],
       'text-line-height': 1.12,
       'text-offset': [0, 0.9],
       'text-anchor': 'top',
@@ -274,11 +274,12 @@ export function addTownYearSourceAndLayers(
         minzoom: TOWN_DISPLAY_MIN_ZOOM,
         layout: { visibility },
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 11, 2.8, 12.5, 3.6],
-          'circle-color': '#faf6ee',
-          'circle-stroke-color': '#8d7860',
-          'circle-stroke-width': 0.9,
-          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.35, 9.8, 0.85],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 2.2, 10.5, 2.7, 12, 3.1],
+          'circle-color': '#7a5e42',
+          'circle-stroke-color': '#faf6ee',
+          'circle-stroke-width': 1.0,
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.72, 9.6, 0.92],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.72, 9.6, 0.95],
         },
       },
       map.getLayer('county-dots') ? 'county-dots' : undefined
@@ -291,22 +292,22 @@ export function addTownYearSourceAndLayers(
         id: labelsId,
         type: 'symbol',
         source: sourceId,
-        minzoom: 9.8,
+        minzoom: 9.4,
         layout: {
           visibility,
           'text-field': ['get', 'n'],
           'text-font': ['Noto Sans Regular'],
-          'text-size': ['interpolate', ['linear'], ['zoom'], 9.8, 9.5, 11.5, 11],
-          'text-offset': [0, 0.7],
+          'text-size': ['interpolate', ['linear'], ['zoom'], 9.4, 10, 11.5, 11.5],
+          'text-offset': [0, 0.75],
           'text-anchor': 'top',
           'text-padding': 4,
           'text-optional': true,
           'symbol-sort-key': 200,
         },
         paint: {
-          'text-color': '#6b5c4d',
-          'text-halo-color': 'rgba(250, 246, 238, 0.88)',
-          'text-halo-width': 1.2,
+          'text-color': '#5a4a3b',
+          'text-halo-color': 'rgba(250, 246, 238, 0.94)',
+          'text-halo-width': 1.4,
         },
       },
       map.getLayer('county-labels') ? 'county-labels' : undefined

@@ -10,8 +10,7 @@ import {
   townTupleToPlace,
 } from '../data/townsStore';
 import {
-  CHINA_INITIAL_CENTER,
-  CHINA_INITIAL_ZOOM,
+  CHINA_INITIAL_BOUNDS,
   INTERACTIVE_POINT_LAYERS,
   LOCAL_IDEOGRAPH_FONT_FAMILY,
   MAP_MAX_BOUNDS,
@@ -20,6 +19,7 @@ import {
   TOWN_DISPLAY_MIN_ZOOM,
   TOWN_LOAD_MIN_ZOOM,
   createBasemapStyle,
+  getInitialFitPadding,
   getTownLayerIds,
 } from '../map/mapConfig';
 import {
@@ -107,10 +107,13 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    const viewportWidth = containerRef.current.clientWidth || window.innerWidth;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      center: CHINA_INITIAL_CENTER,
-      zoom: CHINA_INITIAL_ZOOM,
+      bounds: CHINA_INITIAL_BOUNDS,
+      fitBoundsOptions: {
+        padding: getInitialFitPadding(viewportWidth),
+      },
       minZoom: MAP_MIN_ZOOM,
       maxZoom: MAP_MAX_ZOOM,
       maxBounds: MAP_MAX_BOUNDS,
