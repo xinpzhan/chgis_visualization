@@ -13,12 +13,72 @@ import {
 } from 'lucide-react';
 import type { CoverageReport } from '../types';
 import { formatYear } from '../data/dynasties';
+import {
+  README_SECTIONS,
+  parseInlineMarkdown,
+  type ReadmeBlock,
+} from '../utils/readmeSections';
 
 interface AboutModalProps {
   open: boolean;
   onClose: () => void;
   report: CoverageReport | null;
 }
+
+function renderInlineTokens(text: string): React.ReactNode {
+  return parseInlineMarkdown(text).map((token, idx) => {
+    if (token.type === 'bold') {
+      return (
+        <strong key={idx} className="font-semibold text-[#2c241d]">
+          {token.text}
+        </strong>
+      );
+    }
+    if (token.type === 'link') {
+      return (
+        <a
+          key={idx}
+          href={token.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-mono text-[#9e3b2e] hover:text-[#7e2b20] hover:underline"
+        >
+          <span>{token.label}</span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{token.text}</React.Fragment>;
+  });
+}
+
+interface MarkdownBlocksProps {
+  blocks: ReadmeBlock[];
+  paragraphClassName?: string;
+  listClassName?: string;
+}
+
+const MarkdownBlocks: React.FC<MarkdownBlocksProps> = ({
+  blocks,
+  paragraphClassName,
+  listClassName = 'list-disc pl-4 space-y-1',
+}) => (
+  <>
+    {blocks.map((block, idx) =>
+      block.type === 'paragraph' ? (
+        <p key={idx} className={paragraphClassName}>
+          {renderInlineTokens(block.text)}
+        </p>
+      ) : (
+        <ul key={idx} className={listClassName}>
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx}>{renderInlineTokens(item)}</li>
+          ))}
+        </ul>
+      )
+    )}
+  </>
+);
 
 export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report }) => {
   useEffect(() => {
@@ -70,9 +130,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
               <BookOpen className="w-4 h-4 text-[#9e3b2e]" />
               网站定位
             </h3>
-            <p className="text-xs sm:text-sm text-[#4a3e33]">
-              「历代州县地名志」是一个为「中国历史地理信息系统（CHGIS）」打造的可视化检索工具，通过交互式地图与连续时间轴，直观呈现中国历代州府、县治与村镇地名的时空演变。
-            </p>
+            <MarkdownBlocks
+              blocks={README_SECTIONS['网站定位'] ?? []}
+              paragraphClassName="text-xs sm:text-sm text-[#4a3e33]"
+            />
           </section>
 
           {/* 2. Origin Story of CHGIS */}
@@ -82,18 +143,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
               缘起：从纸本舆图到 CHGIS
             </h3>
             <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 space-y-2.5 text-xs text-[#3f342a] leading-relaxed">
-              <p>
-                <strong className="font-semibold text-[#2c241d]">怀仁堂谈史（1954）：</strong>
-                1954 年秋，毛泽东在中南海怀仁堂与历史学家吴晗谈及《资治通鉴》时提出，读史应当手边常备一部历史地图集，以便随时查考历代地名方位；吴晗随即建议在标点《资治通鉴》的同时重编改绘清末杨守敬的《历代舆地图》，并受托主持筹办。
-              </p>
-              <p>
-                <strong className="font-semibold text-[#2c241d]">谭其骧的学术开拓（1955–1987）：</strong>
-                吴晗等学者力邀复旦大学历史地理学家<strong className="font-semibold text-[#2c241d]">谭其骧</strong>先生赴京主持编绘。谭其骧并未止步于修补旧图，而是以现代科学制图标准推倒重来，率领团队历时近三十年、历经坎坷考证，终成八册巨著《中国历史地图集》，奠定了中国历史地理学的现代基石。
-              </p>
-              <p>
-                <strong className="font-semibold text-[#2c241d]">复旦与哈佛的数字接力（2001 至今）：</strong>
-                为突破纸本地图仅能展示静态断面的局限，2001 年起，复旦大学中国历史地理研究所（葛剑雄等学者领衔）与哈佛大学（包弼德 Peter K. Bol 等学者领衔）联合启动了<strong className="font-semibold text-[#2c241d]">中国历史地理信息系统（CHGIS）</strong>项目。团队以谭其骧先生《中国历史地图集》等成果为学术根基，将公元前 221 年至 1911 年的历代政区与治所逐年数字化、矢量化并向全球开放，才有了今天可供交互检索的历史空间数据库。
-              </p>
+              <MarkdownBlocks blocks={README_SECTIONS['缘起：从纸本舆图到 CHGIS'] ?? []} />
             </div>
           </section>
 
@@ -104,56 +154,21 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
               数据来源
             </h3>
             <div className="rounded-xl bg-[#f3ecde] border border-[#8b7355]/20 p-3.5 space-y-2.5 text-xs text-[#4a3e33]">
-              <div className="space-y-1.5">
-                <div className="font-medium text-[#2c241d]">
-                  历史地名与政区数据：中国历史地理信息系统（CHGIS v6，哈佛大学—复旦大学）
-                </div>
-                <p>
-                  本站全部历史地名与政区数据均仅来源于哈佛大学与复旦大学联合建设的官方{' '}
-                  <strong className="font-medium text-[#2c241d]">CHGIS v6</strong>{' '}
-                  数据集，具体整合了以下三个官方子集：
-                </p>
-                <ul className="list-disc pl-4 space-y-1 text-[#4a3e33]">
-                  <li>
-                    <strong className="font-medium text-[#2c241d]">
-                      CHGIS v6 连续时间序列（Time Series）
-                    </strong>
-                    ：公元前 221 年至公元 1911 年的历代州府多边形及州府、县级治所演变记录。
-                  </li>
-                  <li>
-                    <strong className="font-medium text-[#2c241d]">
-                      CHGIS v6 1820 / 1911 年静态时间切片（Time Slices）
-                    </strong>
-                    ：CHGIS 针对清嘉庆二十五年（1820）与清末宣统三年（1911）编制的两个全国高精度基准断面，补充边疆政区多边形与治所。
-                  </li>
-                  <li>
-                    <strong className="font-medium text-[#2c241d]">
-                      CHGIS 官方历史地名辞典（TGAZ，Temporal Gazetteer）
-                    </strong>
-                    ：CHGIS 项目自带的官方地名辞典档案（非外部第三方库），用于补充高阶/边疆建制记录及 1820 / 1911 年的 4.8 万余个底层村镇微点。
-                  </li>
-                </ul>
-                {report && (
-                  <div className="pt-1.5 border-t border-[#8b7355]/15 space-y-0.5 text-[11px] text-[#6e5e4f]">
-                    <div>
-                      数据归属：China Historical GIS (Harvard University &amp; Fudan University) · CC BY-NC 4.0
-                    </div>
-                    <div>
-                      连续时间序列覆盖：{formatYear(report.timeSpan.minYear)} —{' '}
-                      {formatYear(report.timeSpan.maxYear)}
-                    </div>
+              <MarkdownBlocks
+                blocks={README_SECTIONS['数据来源'] ?? []}
+                listClassName="list-disc pl-4 space-y-1 text-[#4a3e33]"
+              />
+              {report && (
+                <div className="pt-2 border-t border-[#8b7355]/15 space-y-0.5 text-[11px] text-[#6e5e4f]">
+                  <div>
+                    数据归属：China Historical GIS (Harvard University &amp; Fudan University) · CC BY-NC 4.0
                   </div>
-                )}
-              </div>
-              <div className="pt-2 border-t border-[#8b7355]/15 space-y-1">
-                <div className="font-medium text-[#2c241d]">
-                  自然地形底图：Esri World Physical / World Hillshade
+                  <div>
+                    连续时间序列覆盖：{formatYear(report.timeSpan.minYear)} —{' '}
+                    {formatYear(report.timeSpan.maxYear)}
+                  </div>
                 </div>
-                <p>
-                  采用 Esri World Physical 与 World Hillshade
-                  自然地形及山体阴影瓦片作为视觉底图，不叠加当代行政区划与国界线。
-                </p>
-              </div>
+              )}
             </div>
           </section>
 
@@ -166,25 +181,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
               <ShieldAlert className="w-4 h-4 shrink-0" />
               免责声明（仅限历史地名检索，不涉及疆域领土立场）
             </h3>
-            <ul className="list-disc pl-5 space-y-1.5 text-xs text-[#3b2f26] leading-relaxed">
-              <li>
-                本站
-                <strong className="font-semibold text-[#2c241d]">
-                  仅适用于中国历代州府、县治与村镇等历史地名的学术检索、演变考证与方位参考
-                </strong>
-                ，
-                <strong className="font-semibold text-[#2c241d]">
-                  不涉及、亦不构成任何关于历史或当代国家疆域、领土主权或国界线的立场与主张
-                </strong>
-                。
-              </li>
-              <li>
-                地图所展示的面状多边形与治所点位均直接源自 CHGIS 公开学术数据集，受历史文献考证与既有数字化进度限制，在不同时期与地区存在缺漏、简化或示意性质，不可作为正式地图、行政区划标准或领土依据使用。
-              </li>
-              <li>
-                底图选用不含当代国界线与行政界线的自然地形图，以避免古今边界混淆。
-              </li>
-            </ul>
+            <MarkdownBlocks
+              blocks={README_SECTIONS['免责声明'] ?? []}
+              listClassName="list-disc pl-5 space-y-1.5 text-xs text-[#3b2f26] leading-relaxed"
+            />
           </section>
 
           {/* 5. Coverage & Limitations */}
@@ -308,17 +308,8 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
               <Code2 className="w-4 h-4 text-[#9e3b2e]" />
               开源声明
             </h3>
-            <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-[#4a3e33]">
-              <span>本站前端可视化与数据处理脚本代码已在 GitHub 开源，欢迎查阅、反馈与交流：</span>
-              <a
-                href="https://github.com/xinpzhan/chgis_visualization"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[#9e3b2e] hover:text-[#7e2b20] hover:underline shrink-0"
-              >
-                <span>github.com/xinpzhan/chgis_visualization</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              </a>
+            <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-3.5 text-xs text-[#4a3e33]">
+              <MarkdownBlocks blocks={README_SECTIONS['开源声明'] ?? []} />
             </div>
           </section>
         </div>
