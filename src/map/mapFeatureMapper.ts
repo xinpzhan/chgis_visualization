@@ -1,5 +1,5 @@
 import type maplibregl from 'maplibre-gl';
-import type { HistoricalPlace, HoverTip } from '../types';
+import type { HistoricalPlace, HoverTip, PlaceLayer } from '../types';
 import type { TownTuple } from '../data/townsStore';
 
 /**
@@ -63,7 +63,7 @@ export function polygonFeatureToPlace(
 export function featureToHoverTip(
   feature: maplibregl.MapGeoJSONFeature,
   point: maplibregl.Point,
-  defaultType: string
+  layer: PlaceLayer
 ): HoverTip | null {
   const props = feature.properties;
   if (!props?.n) return null;
@@ -72,7 +72,9 @@ export function featureToHoverTip(
     x: point.x,
     y: point.y,
     name: String(props.n),
-    type: String(props.t || defaultType),
+    namePy: String(props.py || ''),
+    type: String(props.t || ''),
+    layer,
     presLoc: props.p ? String(props.p) : undefined,
   };
 }
@@ -88,7 +90,10 @@ export function townTupleToHoverTip(
     x: point.x,
     y: point.y,
     name: tuple[1],
-    type: tuple[6] ? `村镇 · ${tuple[6]}` : '村镇',
+    namePy: tuple[3],
+    type: '村镇',
+    layer: 'town',
+    parentName: tuple[6] || undefined,
     presLoc: tuple[7] || undefined,
   };
 }

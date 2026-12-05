@@ -1,5 +1,5 @@
 import type maplibregl from 'maplibre-gl';
-import type { HistoricalPlace } from '../types';
+import type { HistoricalPlace, Language } from '../types';
 import {
   TOWN_YEARS,
   type TownTuple,
@@ -7,10 +7,11 @@ import {
   buildTownGeoJSON,
 } from '../data/townsStore';
 import {
-  DUAL_LABEL_TEXT_FIELD,
   TOWN_DISPLAY_MIN_ZOOM,
   createTierTimeFilter,
   createTimeFilter,
+  getDualLabelTextField,
+  getTownLabelTextField,
   getTownLayerIds,
 } from './mapConfig';
 
@@ -19,9 +20,11 @@ import {
  */
 export function addHistoricalSourcesAndLayers(
   map: maplibregl.Map,
-  initialYear: number
+  initialYear: number,
+  lang: Language = 'zh'
 ): void {
   const timeFilter = createTimeFilter(initialYear);
+  const labelTextField = getDualLabelTextField(lang);
   const baseUrl = import.meta.env.BASE_URL;
 
   map.addSource('pref-polygons', {
@@ -125,7 +128,7 @@ export function addHistoricalSourcesAndLayers(
     minzoom: 7.2,
     filter: timeFilter,
     layout: {
-      'text-field': DUAL_LABEL_TEXT_FIELD,
+      'text-field': labelTextField,
       'text-font': ['Noto Sans Regular'],
       'text-size': ['interpolate', ['linear'], ['zoom'], 7.2, 10.5, 10, 12.5],
       'text-line-height': 1.12,
@@ -164,7 +167,7 @@ export function addHistoricalSourcesAndLayers(
     minzoom: 5.2,
     filter: createTierTimeFilter(initialYear, 2),
     layout: {
-      'text-field': DUAL_LABEL_TEXT_FIELD,
+      'text-field': labelTextField,
       'text-font': ['Noto Sans Regular'],
       'text-size': ['interpolate', ['linear'], ['zoom'], 5.2, 11, 8, 13.5],
       'text-line-height': 1.12,
@@ -202,7 +205,7 @@ export function addHistoricalSourcesAndLayers(
     minzoom: 1.5,
     filter: createTierTimeFilter(initialYear, 1),
     layout: {
-      'text-field': DUAL_LABEL_TEXT_FIELD,
+      'text-field': labelTextField,
       'text-font': ['Noto Sans Regular'],
       'text-size': ['interpolate', ['linear'], ['zoom'], 2, 10, 3.5, 11.5, 6, 13.5, 9, 15.5],
       'text-line-height': 1.12,
@@ -250,7 +253,8 @@ export function addTownYearSourceAndLayers(
   map: maplibregl.Map,
   townYear: TownYear,
   tuples: TownTuple[],
-  isVisible: boolean
+  isVisible: boolean,
+  lang: Language = 'zh'
 ): void {
   const { sourceId, dotsId, labelsId } = getTownLayerIds(townYear);
   const visibility = isVisible ? 'visible' : 'none';
@@ -295,7 +299,7 @@ export function addTownYearSourceAndLayers(
         minzoom: 9.4,
         layout: {
           visibility,
-          'text-field': ['get', 'n'],
+          'text-field': getTownLabelTextField(lang),
           'text-font': ['Noto Sans Regular'],
           'text-size': ['interpolate', ['linear'], ['zoom'], 9.4, 10, 11.5, 11.5],
           'text-offset': [0, 0.75],
@@ -338,6 +342,26 @@ export function applyYearFilters(map: maplibregl.Map, year: number): void {
     const { dotsId, labelsId } = getTownLayerIds(townYr);
     if (map.getLayer(dotsId)) map.setLayoutProperty(dotsId, 'visibility', visibility);
     if (map.getLayer(labelsId)) map.setLayoutProperty(labelsId, 'visibility', visibility);
+  }
+}
+
+/**
+ * Switches MapLibre symbol label expressions instantaneously between Chinese and Pinyin.
+ */
+export function applyMapLanguage(map: maplibregl.Map, lang: Language): void {
+  const dualField = getDualLabelTextField(lang);
+  for (const layerId of ['pref-tier1-labels', 'pref-tier2-labels', 'county-labels'] as const) {
+    if (map.getLayer(layerId)) {
+      map.setLayoutProperty(layerId, 'text-field', dualField);
+    }
+  }
+
+  const townField = getTownLabelTextField(lang);
+  for (const townYr of TOWN_YEARS) {
+    const { labelsId } = getTownLayerIds(townYr);
+    if (map.getLayer(labelsId)) {
+      map.setLayoutProperty(labelsId, 'text-field', townField);
+    }
   }
 }
 

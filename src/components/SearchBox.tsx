@@ -11,14 +11,27 @@ import {
   loadTownsForYear,
 } from '../data/townsStore';
 import { getPlaceTypeLabel, searchPlaces } from '../utils/placeSearch';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  formatPresLoc,
+  getParentDisplayName,
+  getPlaceDisplayName,
+} from '../i18n/placeFormat';
 
 interface SearchBoxProps {
   places: HistoricalPlace[];
+  placeNameToPy: Map<string, string>;
   year: number;
   onSelectPlace: (place: HistoricalPlace) => void;
 }
 
-export const SearchBox: React.FC<SearchBoxProps> = ({ places, year, onSelectPlace }) => {
+export const SearchBox: React.FC<SearchBoxProps> = ({
+  places,
+  placeNameToPy,
+  year,
+  onSelectPlace,
+}) => {
+  const { lang, t } = useLanguage();
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query);
   const [focused, setFocused] = useState(false);
@@ -29,7 +42,14 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ places, year, onSelectPlac
   }));
   const [loadingTowns, setLoadingTowns] = useState(false);
   const townLoadStartedRef = useRef(false);
+  const selectedPlaceRef = useRef<HistoricalPlace | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedPlaceRef.current) {
+      setQuery(getPlaceDisplayName(selectedPlaceRef.current, lang));
+    }
+  }, [lang]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -85,7 +105,8 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ places, year, onSelectPlac
 
   const handleSelect = (place: HistoricalPlace) => {
     onSelectPlace(place);
-    setQuery(place.name);
+    selectedPlaceRef.current = place;
+    setQuery(getPlaceDisplayName(place, lang));
     setFocused(false);
   };
 
@@ -115,23 +136,25 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ places, year, onSelectPlac
           type="text"
           value={query}
           onChange={(e) => {
+            selectedPlaceRef.current = null;
             setQuery(e.target.value);
             setFocused(true);
           }}
           onFocus={() => setFocused(true)}
           onKeyDown={handleKeyDown}
-          placeholder="搜索历史地名或今地名（如 长安、临安、西安）"
-          aria-label="搜索历史地名或今地名"
+          placeholder={t.search.placeholder}
+          aria-label={t.search.ariaLabel}
           className="w-full bg-transparent text-sm text-[#2c241d] placeholder:text-[#8c7b6a] focus:outline-none"
         />
         {query && (
           <button
             type="button"
             onClick={() => {
+              selectedPlaceRef.current = null;
               setQuery('');
               setFocused(true);
             }}
-            aria-label="清空搜索"
+            aria-label={t.search.clearLabel}
             className="p-0.5 rounded-md text-[#7c6b5b] hover:text-[#2c241d] hover:bg-[#e8decb] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -145,68 +168,76 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ places, year, onSelectPlac
             <div className="px-4 py-3.5 text-xs text-[#7c6b5b] flex items-center gap-2">
               {loadingTowns && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e] shrink-0" />}
               <span>
-                {loadingTowns
-                  ? `正在加载 1820/1911 村镇索引以匹配「${query}」…`
-                  : `未找到匹配「${query}」的历史地名`}
+                {loadingTowns ? t.search.loadingTowns(query) : t.search.noResults(query)}
               </span>
             </div>
           ) : (
-            results.map(({ place, isCurrent, matchedByModern }, idx) => (
-              <button
-                key={place.id}
-                type="button"
-                onClick={() => handleSelect(place)}
-                onMouseEnter={() => setActiveIndex(idx)}
-                className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors cursor-pointer ${
-                  idx === activeIndex ? 'bg-[#efe7d6]' : 'hover:bg-[#f4eee1]'
-                }`}
-              >
-                <MapPin
-                  className={`w-4 h-4 mt-0.5 shrink-0 ${
-                    place.layer === 'prefecture'
-                      ? 'text-[#9e3b2e]'
-                      : place.layer === 'county'
-                        ? 'text-[#8c6b48]'
-                        : 'text-[#8d7860]'
+            results.map(({ place, isCurrent, matchedByModern }, idx) => {
+              const displayName = getPlaceDisplayName(place, lang);
+              const typeLabel = getPlaceTypeLabel(place.type, place.layer, lang);
+              const parentLabel = getParentDisplayName(place.parentName, placeNameToPy, lang);
+              const presLocLabel = formatPresLoc(place.presLoc, lang);
+              const secondarySub = presLocLabel || place.namePy;
+
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  onClick={() => handleSelect(place)}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  className={`w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors cursor-pointer ${
+                    idx === activeIndex ? 'bg-[#efe7d6]' : 'hover:bg-[#f4eee1]'
                   }`}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <span className="font-medium text-sm text-[#2c241d] truncate">
-                        {place.name}
+                >
+                  <MapPin
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      place.layer === 'prefecture'
+                        ? 'text-[#9e3b2e]'
+                        : place.layer === 'county'
+                          ? 'text-[#8c6b48]'
+                          : 'text-[#8d7860]'
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 truncate">
+                        <span className="font-medium text-sm text-[#2c241d] truncate">
+                          {displayName}
+                        </span>
+                        <span className="text-[11px] px-1.5 py-0.2 rounded bg-[#e5d9c3] text-[#5c4f42] shrink-0">
+                          {typeLabel}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {matchedByModern && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#b87c4c]/15 text-[#8a5528]">
+                            {t.search.modernMatch}
+                          </span>
+                        )}
+                        {isCurrent && (
+                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#5a7d4c]/15 text-[#436137]">
+                            {t.search.currentYear}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 mt-0.5 text-[11px] text-[#7c6b5b]">
+                      <span className="truncate">
+                        {parentLabel
+                          ? secondarySub
+                            ? `${t.search.parentPrefix} ${parentLabel} · ${secondarySub}`
+                            : `${t.search.parentPrefix} ${parentLabel}`
+                          : secondarySub}
                       </span>
-                      <span className="text-[11px] px-1.5 py-0.2 rounded bg-[#e5d9c3] text-[#5c4f42] shrink-0">
-                        {getPlaceTypeLabel(place.type, place.layer)}
+                      <span className="inline-flex items-center gap-1 font-mono shrink-0">
+                        <Clock className="w-3 h-3" />
+                        {formatYearCompact(place.beg, lang)}–{formatYearCompact(place.end, lang)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      {matchedByModern && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#b87c4c]/15 text-[#8a5528]">
-                          今地匹配
-                        </span>
-                      )}
-                      {isCurrent && (
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#5a7d4c]/15 text-[#436137]">
-                          当前年份
-                        </span>
-                      )}
-                    </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 mt-0.5 text-[11px] text-[#7c6b5b]">
-                    <span className="truncate">
-                      {place.parentName
-                        ? `隶属 ${place.parentName} · ${place.presLoc || place.namePy}`
-                        : place.presLoc || place.namePy}
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono shrink-0">
-                      <Clock className="w-3 h-3" />
-                      {formatYearCompact(place.beg)}–{formatYearCompact(place.end)}
-                    </span>
-                  </div>
-                </div>
-              </button>
-            ))
+                </button>
+              );
+            })
           )}
         </div>
       )}

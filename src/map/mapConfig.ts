@@ -1,5 +1,6 @@
 import type maplibregl from 'maplibre-gl';
 import type { TownYear } from '../data/townsStore';
+import type { Language } from '../types';
 
 // Covers the full 1911 CHGIS extent (71.95°E–135.10°E, 18.16°N–53.56°N) with balanced margin,
 // while also keeping 1820's extended frontier regions visible on standard desktop viewports.
@@ -42,20 +43,51 @@ export const INTERACTIVE_POINT_LAYERS = [
   'county-labels',
 ] as const;
 
-export const DUAL_LABEL_TEXT_FIELD: maplibregl.ExpressionSpecification = [
-  'case',
-  ['all', ['has', 'ms'], ['!=', ['get', 'ms'], '']],
-  [
-    'format',
+export function getDualLabelTextField(lang: Language): maplibregl.ExpressionSpecification {
+  if (lang === 'en') {
+    return [
+      'match',
+      ['coalesce', ['get', 'py'], ''],
+      '',
+      ['get', 'n'],
+      '郪 Xian',
+      'Qi Xian',
+      'Niu鞞 Xian',
+      'Niubing Xian',
+      '廮tao Guo',
+      'Yingtao Guo',
+      ['get', 'py'],
+    ];
+  }
+  return [
+    'case',
+    ['all', ['has', 'ms'], ['!=', ['get', 'ms'], '']],
+    [
+      'format',
+      ['get', 'n'],
+      {},
+      '\n',
+      {},
+      ['concat', '今', ['get', 'ms']],
+      { 'font-scale': 0.76, 'text-color': '#6e5e4f' },
+    ],
     ['get', 'n'],
-    {},
-    '\n',
-    {},
-    ['concat', '今', ['get', 'ms']],
-    { 'font-scale': 0.76, 'text-color': '#6e5e4f' },
-  ],
-  ['get', 'n'],
-];
+  ];
+}
+
+export function getTownLabelTextField(lang: Language): maplibregl.ExpressionSpecification {
+  if (lang === 'en') {
+    return [
+      'case',
+      ['!=', ['coalesce', ['get', 'py'], ''], ''],
+      ['get', 'py'],
+      ['get', 'n'],
+    ];
+  }
+  return ['get', 'n'];
+}
+
+export const DUAL_LABEL_TEXT_FIELD: maplibregl.ExpressionSpecification = getDualLabelTextField('zh');
 
 /**
  * Returns the borderless physical-terrain MapLibre basemap style.

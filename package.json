@@ -10,8 +10,10 @@
     "prepare-data": "python3 scripts/prepare_data.py"
   },
   "dependencies": {
+    "@oddbird/popover-polyfill": "^0.7.3",
     "lucide-react": "^0.511.0",
     "maplibre-gl": "^5.5.0",
+    "pinyin-pro": "^3.29.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

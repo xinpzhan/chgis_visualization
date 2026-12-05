@@ -5,10 +5,13 @@ import { SearchBox } from './components/SearchBox';
 import { PlaceDetailCard } from './components/PlaceDetailCard';
 import { TimelineBar } from './components/TimelineBar';
 import { AboutModal } from './components/AboutModal';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { useLanguage } from './i18n/LanguageContext';
 import { DEFAULT_YEAR, getRepresentativeYear } from './data/dynasties';
 import type { CoverageReport, FlyToTarget, HistoricalPlace } from './types';
 
 export default function App() {
+  const { t } = useLanguage();
   const [year, setYear] = useState<number>(DEFAULT_YEAR);
   const [places, setPlaces] = useState<HistoricalPlace[]>([]);
   const [coverageReport, setCoverageReport] = useState<CoverageReport | null>(null);
@@ -58,6 +61,17 @@ export default function App() {
     return coverageReport?.eraSnapshots.find((s) => s.year === year)?.townPointCount ?? 0;
   }, [coverageReport, year]);
 
+  const placeNameToPy = useMemo(() => {
+    const map = new Map<string, string>();
+    for (let i = 0; i < places.length; i++) {
+      const p = places[i];
+      if (p.namePy && !map.has(p.name)) {
+        map.set(p.name, p.namePy);
+      }
+    }
+    return map;
+  }, [places]);
+
   const handleMapReady = useCallback(() => {
     setMapReady(true);
   }, []);
@@ -90,6 +104,7 @@ export default function App() {
         year={year}
         selectedPlace={selectedPlace}
         flyToTarget={flyToTarget}
+        placeNameToPy={placeNameToPy}
         onSelectPlace={handleSelectFromMap}
         onMapReady={handleMapReady}
       />
@@ -99,16 +114,17 @@ export default function App() {
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#efe9dc]/70 backdrop-blur-xs">
           <div className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-[#faf6ee] border border-[#8b7355]/30 shadow-lg text-[#2c241d]">
             <Loader2 className="w-5 h-5 animate-spin text-[#9e3b2e]" />
-            <span className="text-sm font-medium">正在加载 CHGIS v6 历代地名数据…</span>
+            <span className="text-sm font-medium">{t.app.loadingData}</span>
           </div>
         </div>
       )}
 
       {/* Top-Left: Google Maps-style Floating Search & Place Detail Card */}
       <div className="pointer-events-none fixed top-3.5 left-3.5 right-3.5 sm:right-auto z-20 flex flex-col gap-2.5">
-        <div className="w-full pr-28 sm:pr-0">
+        <div className="w-full pr-38 sm:pr-0">
           <SearchBox
             places={places}
+            placeNameToPy={placeNameToPy}
             year={year}
             onSelectPlace={handleSelectFromSearchOrHistory}
           />
@@ -117,23 +133,26 @@ export default function App() {
         <PlaceDetailCard
           place={selectedPlace}
           allPlaces={places}
+          placeNameToPy={placeNameToPy}
           currentYear={year}
           onClose={() => setSelectedPlace(null)}
           onJumpToPlace={handleSelectFromSearchOrHistory}
         />
       </div>
 
-      {/* Top-Right: Title Badge + About Button */}
+      {/* Top-Right: Title Badge + Language Switcher + About Button */}
       <div className="pointer-events-none fixed top-3.5 right-3.5 z-20 flex items-center gap-2">
         <div className="pointer-events-auto hidden md:flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#8b7355]/30 bg-[#faf6ee]/92 backdrop-blur-md shadow-[0_4px_16px_rgba(44,36,29,0.12)]">
           <Layers className="w-4 h-4 text-[#9e3b2e]" />
           <span className="font-serif-cn text-sm font-bold text-[#2c241d] tracking-wide">
-            历代州县地名志
+            {t.app.title}
           </span>
           <span className="text-[11px] font-mono text-[#7c6b5b] bg-[#ebe3d3] px-1.5 py-0.5 rounded">
             CHGIS v6
           </span>
         </div>
+
+        <LanguageSwitcher />
 
         <button
           type="button"
@@ -141,7 +160,7 @@ export default function App() {
           className="pointer-events-auto flex items-center gap-1.5 px-3 py-2.5 sm:py-2 rounded-xl border border-[#8b7355]/30 bg-[#faf6ee]/92 hover:bg-[#efe7d6] backdrop-blur-md shadow-[0_4px_16px_rgba(44,36,29,0.12)] text-xs font-medium text-[#4a3e33] hover:text-[#2c241d] transition-colors cursor-pointer"
         >
           <Info className="w-3.5 h-3.5 text-[#9e3b2e]" />
-          <span>关于本站</span>
+          <span>{t.app.about}</span>
         </button>
       </div>
 

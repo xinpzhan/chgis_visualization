@@ -25,6 +25,7 @@ import {
 import {
   addHistoricalSourcesAndLayers,
   addTownYearSourceAndLayers,
+  applyMapLanguage,
   applySelectedPlaceHighlight,
   applyYearFilters,
 } from '../map/mapLayers';
@@ -34,11 +35,19 @@ import {
   polygonFeatureToPlace,
   townTupleToHoverTip,
 } from '../map/mapFeatureMapper';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  formatPresLoc,
+  getParentDisplayName,
+  getPlaceDisplayName,
+} from '../i18n/placeFormat';
+import { translatePlaceType } from '../i18n/placeTypes';
 
 interface HistoricalMapProps {
   year: number;
   selectedPlace: HistoricalPlace | null;
   flyToTarget: FlyToTarget | null;
+  placeNameToPy: Map<string, string>;
   onSelectPlace: (place: HistoricalPlace) => void;
   onMapReady: () => void;
 }
@@ -47,9 +56,11 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
   year,
   selectedPlace,
   flyToTarget,
+  placeNameToPy,
   onSelectPlace,
   onMapReady,
 }) => {
+  const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const loadedRef = useRef(false);
@@ -67,6 +78,9 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
   const yearRef = useRef(year);
   yearRef.current = year;
 
+  const langRef = useRef(lang);
+  langRef.current = lang;
+
   const ensureTownYearLoaded = useCallback((map: maplibregl.Map, townYear: TownYear) => {
     if (
       !loadedRef.current ||
@@ -83,7 +97,13 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
       .then((tuples) => {
         if (mapRef.current !== map || !loadedRef.current) return;
         townTuplesRef.current[townYear] = tuples;
-        addTownYearSourceAndLayers(map, townYear, tuples, yearRef.current === townYear);
+        addTownYearSourceAndLayers(
+          map,
+          townYear,
+          tuples,
+          yearRef.current === townYear,
+          langRef.current
+        );
         loadedTownYearsRef.current.add(townYear);
       })
       .catch((err) => {
@@ -170,7 +190,7 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
 
     map.on('load', () => {
       const yr = yearRef.current;
-      addHistoricalSourcesAndLayers(map, yr);
+      addHistoricalSourcesAndLayers(map, yr, langRef.current);
 
       // Unified hover interaction prioritizing point seats over prefecture polygons
       map.on('mousemove', (e) => {
@@ -196,9 +216,9 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
 
         if (pointHits.length > 0) {
           const hit = pointHits[0];
-          const defaultType = hit.layer.id.startsWith('county') ? '县' : '州府';
+          const layer = hit.layer.id.startsWith('county') ? 'county' : 'prefecture';
           map.getCanvas().style.cursor = 'pointer';
-          const tip = featureToHoverTip(hit, e.point, defaultType);
+          const tip = featureToHoverTip(hit, e.point, layer);
           if (tip) setHoverTip(tip);
           return;
         }
@@ -212,7 +232,7 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
 
         if (pgnHits.length > 0) {
           map.getCanvas().style.cursor = 'pointer';
-          const tip = featureToHoverTip(pgnHits[0], e.point, '州府');
+          const tip = featureToHoverTip(pgnHits[0], e.point, 'prefecture');
           if (tip) setHoverTip(tip);
           return;
         }
@@ -292,6 +312,13 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
     }
   }, [year, ensureTownYearLoaded]);
 
+  // Switch MapLibre symbol labels instantaneously when language changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current) return;
+    applyMapLanguage(map, lang);
+  }, [lang]);
+
   // Highlight selected place & pin
   useEffect(() => {
     const map = mapRef.current;
@@ -323,7 +350,7 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
       {loadingTownYear !== null && (
         <div className="pointer-events-none fixed bottom-[142px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#8b7355]/30 bg-[#faf6ee]/95 backdrop-blur-md shadow-md text-xs text-[#4a3e33]">
           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e]" />
-          <span>正在加载 {loadingTownYear} 年村镇微点…</span>
+          <span>{t.map.loadingTowns(loadingTownYear)}</span>
         </div>
       )}
 
@@ -331,34 +358,41 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
         <button
           type="button"
           onClick={handleResetTopDown}
-          title="回到垂直俯视视角"
-          aria-label="恢复俯视，回到垂直俯视视角"
+          title={t.map.resetViewTitle}
+          aria-label={t.map.resetViewAria}
           className="absolute top-[198px] right-4 z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#9e3b2e]/45 bg-[#faf6ee]/95 hover:bg-[#f4e8e4] active:scale-[0.98] text-[#9e3b2e] hover:text-[#7e2b20] text-xs font-medium shadow-[0_4px_16px_rgba(44,36,29,0.16)] backdrop-blur-md transition-all cursor-pointer"
         >
           <Compass className="w-3.5 h-3.5 shrink-0" />
-          <span>恢复俯视</span>
+          <span>{t.map.resetView}</span>
         </button>
       )}
 
-      {hoverTip && (
-        <div
-          className="pointer-events-none fixed z-20 max-w-64 px-2.5 py-1.5 rounded-lg bg-[#2c241d]/90 text-[#faf6ee] text-xs shadow-md backdrop-blur-xs"
-          style={{
-            left: hoverTip.x + 14,
-            top: hoverTip.y - 12,
-          }}
-        >
-          <div className="flex items-center gap-1.5">
-            <span className="font-medium">{hoverTip.name}</span>
-            <span className="text-[10px] text-[#d9c7ae]">{hoverTip.type}</span>
-          </div>
-          {hoverTip.presLoc && (
-            <div className="mt-0.5 text-[11px] text-[#e8d5b7] leading-tight truncate">
-              {hoverTip.presLoc}
+      {hoverTip && (() => {
+        const displayName = getPlaceDisplayName(hoverTip, lang);
+        const typeLabel = translatePlaceType(hoverTip.type, hoverTip.layer, lang);
+        const parentLabel = getParentDisplayName(hoverTip.parentName, placeNameToPy, lang);
+        const typeText = parentLabel ? `${typeLabel} · ${parentLabel}` : typeLabel;
+        const presLocText = formatPresLoc(hoverTip.presLoc, lang);
+        return (
+          <div
+            className="pointer-events-none fixed z-20 max-w-64 px-2.5 py-1.5 rounded-lg bg-[#2c241d]/90 text-[#faf6ee] text-xs shadow-md backdrop-blur-xs"
+            style={{
+              left: hoverTip.x + 14,
+              top: hoverTip.y - 12,
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="font-medium">{displayName}</span>
+              <span className="text-[10px] text-[#d9c7ae]">{typeText}</span>
             </div>
-          )}
-        </div>
-      )}
+            {presLocText && (
+              <div className="mt-0.5 text-[11px] text-[#e8d5b7] leading-tight truncate">
+                {presLocText}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

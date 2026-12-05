@@ -1,3 +1,5 @@
+export type Language = 'zh' | 'en';
+
 export type PlaceLayer = 'prefecture' | 'county' | 'town';
 
 export interface HistoricalPlace {
@@ -29,14 +31,19 @@ export interface HoverTip {
   x: number;
   y: number;
   name: string;
+  namePy: string;
   type: string;
+  layer: PlaceLayer;
+  parentName?: string;
   presLoc?: string;
 }
 
 export interface DynastyPeriod {
   id: string;
   name: string;
+  nameEn: string;
   shortName: string;
+  shortNameEn: string;
   startYear: number;
   endYear: number;
   defaultYear: number;

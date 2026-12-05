@@ -12,12 +12,18 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import type { CoverageReport } from '../types';
-import { formatYear } from '../data/dynasties';
+import { formatYear, formatYearCompact } from '../data/dynasties';
 import {
   README_SECTIONS,
   parseInlineMarkdown,
   type ReadmeBlock,
 } from '../utils/readmeSections';
+import { useLanguage } from '../i18n/LanguageContext';
+import {
+  ABOUT_SECTIONS_EN,
+  ERA_SNAPSHOT_LABELS_EN,
+  getEnglishLimitations,
+} from '../i18n/aboutContentEn';
 
 interface AboutModalProps {
   open: boolean;
@@ -81,6 +87,8 @@ const MarkdownBlocks: React.FC<MarkdownBlocksProps> = ({
 );
 
 export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report }) => {
+  const { lang, t } = useLanguage();
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -93,6 +101,22 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const positioningBlocks =
+    lang === 'en' ? ABOUT_SECTIONS_EN.positioning : (README_SECTIONS['网站定位'] ?? []);
+  const originBlocks =
+    lang === 'en' ? ABOUT_SECTIONS_EN.origin : (README_SECTIONS['缘起：从纸本舆图到 CHGIS'] ?? []);
+  const sourcesBlocks =
+    lang === 'en' ? ABOUT_SECTIONS_EN.sources : (README_SECTIONS['数据来源'] ?? []);
+  const disclaimerBlocks =
+    lang === 'en' ? ABOUT_SECTIONS_EN.disclaimer : (README_SECTIONS['免责声明'] ?? []);
+  const openSourceBlocks =
+    lang === 'en' ? ABOUT_SECTIONS_EN.openSource : (README_SECTIONS['开源声明'] ?? []);
+  const limitations = report
+    ? lang === 'en'
+      ? getEnglishLimitations(report)
+      : report.limitations
+    : [];
 
   return (
     <div
@@ -110,13 +134,13 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           <div className="flex items-center gap-2.5">
             <Info className="w-5 h-5 text-[#9e3b2e]" />
             <h2 id="about-modal-title" className="font-serif-cn text-lg font-bold">
-              关于本站 · 历代州县地名志
+              {t.about.modalTitle}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭"
+            aria-label={t.about.closeLabel}
             className="p-1.5 rounded-lg text-[#6e5e4f] hover:bg-[#ebe3d3] hover:text-[#2c241d] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -128,10 +152,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           <section className="space-y-1.5">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-[#9e3b2e]" />
-              网站定位
+              {t.about.sectionPositioning}
             </h3>
             <MarkdownBlocks
-              blocks={README_SECTIONS['网站定位'] ?? []}
+              blocks={positioningBlocks}
               paragraphClassName="text-xs sm:text-sm text-[#4a3e33]"
             />
           </section>
@@ -140,10 +164,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
               <History className="w-4 h-4 text-[#9e3b2e]" />
-              缘起：从纸本舆图到 CHGIS
+              {t.about.sectionOrigin}
             </h3>
             <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 space-y-2.5 text-xs text-[#3f342a] leading-relaxed">
-              <MarkdownBlocks blocks={README_SECTIONS['缘起：从纸本舆图到 CHGIS'] ?? []} />
+              <MarkdownBlocks blocks={originBlocks} />
             </div>
           </section>
 
@@ -151,21 +175,20 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
               <Database className="w-4 h-4 text-[#9e3b2e]" />
-              数据来源
+              {t.about.sectionSources}
             </h3>
             <div className="rounded-xl bg-[#f3ecde] border border-[#8b7355]/20 p-3.5 space-y-2.5 text-xs text-[#4a3e33]">
               <MarkdownBlocks
-                blocks={README_SECTIONS['数据来源'] ?? []}
+                blocks={sourcesBlocks}
                 listClassName="list-disc pl-4 space-y-1 text-[#4a3e33]"
               />
               {report && (
                 <div className="pt-2 border-t border-[#8b7355]/15 space-y-0.5 text-[11px] text-[#6e5e4f]">
+                  <div>{t.about.attribution}</div>
                   <div>
-                    数据归属：China Historical GIS (Harvard University &amp; Fudan University) · CC BY-NC 4.0
-                  </div>
-                  <div>
-                    连续时间序列覆盖：{formatYear(report.timeSpan.minYear)} —{' '}
-                    {formatYear(report.timeSpan.maxYear)}
+                    {t.about.timeSpanLabel}
+                    {formatYear(report.timeSpan.minYear, lang)} —{' '}
+                    {formatYear(report.timeSpan.maxYear, lang)}
                   </div>
                 </div>
               )}
@@ -174,15 +197,15 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
 
           {/* 4. Prominent Non-Territorial Disclaimer */}
           <section
-            aria-label="免责声明"
+            aria-label={t.about.sectionDisclaimerAria}
             className="rounded-xl bg-[#9e3b2e]/8 border border-[#9e3b2e]/30 border-l-4 border-l-[#9e3b2e] p-4 space-y-2"
           >
             <h3 className="font-semibold text-[#9e3b2e] flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4 shrink-0" />
-              免责声明（仅限历史地名检索，不涉及疆域领土立场）
+              {t.about.sectionDisclaimer}
             </h3>
             <MarkdownBlocks
-              blocks={README_SECTIONS['免责声明'] ?? []}
+              blocks={disclaimerBlocks}
               listClassName="list-disc pl-5 space-y-1.5 text-xs text-[#3b2f26] leading-relaxed"
             />
           </section>
@@ -191,54 +214,54 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-[#5a7d4c]" />
-              数据覆盖统计
+              {t.about.sectionCoverage}
             </h3>
             <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 space-y-4">
               {!report ? (
-                <p className="text-xs text-[#6e5e4f]">正在加载数据覆盖报告…</p>
+                <p className="text-xs text-[#6e5e4f]">{t.about.loadingReport}</p>
               ) : (
                 <>
                   {/* Dataset Stats */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div className="rounded-lg border border-[#8b7355]/20 bg-[#faf6ee]/85 p-3">
-                      <div className="text-xs text-[#6e5e4f]">府/郡多边形 (pref_pgn)</div>
+                      <div className="text-xs text-[#6e5e4f]">{t.about.statPrefPolygons}</div>
                       <div className="text-lg font-bold font-mono text-[#2c241d]">
                         {report.datasets.prefPolygons.validRecords.toLocaleString()}
                       </div>
                       <div className="text-[11px] text-[#7c6b5b]">
-                        {formatYear(report.datasets.prefPolygons.minYear)} –{' '}
-                        {formatYear(report.datasets.prefPolygons.maxYear)}
+                        {formatYear(report.datasets.prefPolygons.minYear, lang)} –{' '}
+                        {formatYear(report.datasets.prefPolygons.maxYear, lang)}
                       </div>
                     </div>
                     <div className="rounded-lg border border-[#8b7355]/20 bg-[#faf6ee]/85 p-3">
-                      <div className="text-xs text-[#6e5e4f]">府/郡治所点 (pref_pts)</div>
+                      <div className="text-xs text-[#6e5e4f]">{t.about.statPrefPoints}</div>
                       <div className="text-lg font-bold font-mono text-[#2c241d]">
                         {report.datasets.prefPoints.validRecords.toLocaleString()}
                       </div>
                       <div className="text-[11px] text-[#7c6b5b]">
-                        {formatYear(report.datasets.prefPoints.minYear)} –{' '}
-                        {formatYear(report.datasets.prefPoints.maxYear)}
+                        {formatYear(report.datasets.prefPoints.minYear, lang)} –{' '}
+                        {formatYear(report.datasets.prefPoints.maxYear, lang)}
                       </div>
                     </div>
                     <div className="rounded-lg border border-[#8b7355]/20 bg-[#faf6ee]/85 p-3">
-                      <div className="text-xs text-[#6e5e4f]">县级治所点 (cnty_pts)</div>
+                      <div className="text-xs text-[#6e5e4f]">{t.about.statCountyPoints}</div>
                       <div className="text-lg font-bold font-mono text-[#2c241d]">
                         {report.datasets.countyPoints.validRecords.toLocaleString()}
                       </div>
                       <div className="text-[11px] text-[#7c6b5b]">
-                        {formatYear(report.datasets.countyPoints.minYear)} –{' '}
-                        {formatYear(report.datasets.countyPoints.maxYear)}
+                        {formatYear(report.datasets.countyPoints.minYear, lang)} –{' '}
+                        {formatYear(report.datasets.countyPoints.maxYear, lang)}
                       </div>
                     </div>
                     {report.datasets.townPoints && (
                       <div className="rounded-lg border border-[#8b7355]/20 bg-[#faf6ee]/85 p-3">
-                        <div className="text-xs text-[#6e5e4f]">村镇微点 (town_pts)</div>
+                        <div className="text-xs text-[#6e5e4f]">{t.about.statTownPoints}</div>
                         <div className="text-lg font-bold font-mono text-[#2c241d]">
                           {report.datasets.townPoints.validRecords.toLocaleString()}
                         </div>
                         <div className="text-[11px] text-[#7c6b5b]">
-                          {formatYear(report.datasets.townPoints.minYear)} /{' '}
-                          {formatYear(report.datasets.townPoints.maxYear)}
+                          {formatYear(report.datasets.townPoints.minYear, lang)} /{' '}
+                          {formatYear(report.datasets.townPoints.maxYear, lang)}
                         </div>
                       </div>
                     )}
@@ -247,39 +270,51 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
                   {/* Era Snapshots */}
                   <div className="pt-3.5 border-t border-[#8b7355]/15">
                     <h4 className="text-xs font-semibold text-[#2c241d] mb-2">
-                      代表性朝代切片覆盖情况
+                      {t.about.eraSnapshotsTitle}
                     </h4>
                     <div className="overflow-x-auto rounded-lg border border-[#8b7355]/20 bg-[#faf6ee]/85">
                       <table className="w-full text-xs text-left">
                         <thead className="bg-[#efe7d6] text-[#5c4f42]">
                           <tr>
-                            <th className="px-3 py-2 font-medium">朝代 / 年份</th>
-                            <th className="px-3 py-2 font-medium text-right">府/郡多边形</th>
-                            <th className="px-3 py-2 font-medium text-right">府/郡治所点</th>
-                            <th className="px-3 py-2 font-medium text-right">县级治所点</th>
-                            <th className="px-3 py-2 font-medium text-right">村镇微点</th>
+                            <th className="px-3 py-2 font-medium">{t.about.colEraYear}</th>
+                            <th className="px-3 py-2 font-medium text-right">
+                              {t.about.colPrefPolygons}
+                            </th>
+                            <th className="px-3 py-2 font-medium text-right">
+                              {t.about.colPrefPoints}
+                            </th>
+                            <th className="px-3 py-2 font-medium text-right">
+                              {t.about.colCountyPoints}
+                            </th>
+                            <th className="px-3 py-2 font-medium text-right">
+                              {t.about.colTownPoints}
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#8b7355]/15">
-                          {report.eraSnapshots.map((s) => (
-                            <tr key={s.year} className="hover:bg-[#f5efe3]/70">
-                              <td className="px-3 py-1.5 font-medium text-[#2c241d]">
-                                {s.label} ({s.year < 0 ? `前${Math.abs(s.year)}` : s.year})
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-mono">
-                                {s.prefPolygonCount}
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-mono">
-                                {s.prefPointCount}
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-mono">
-                                {s.countyPointCount}
-                              </td>
-                              <td className="px-3 py-1.5 text-right font-mono">
-                                {s.townPointCount ? s.townPointCount.toLocaleString() : '—'}
-                              </td>
-                            </tr>
-                          ))}
+                          {report.eraSnapshots.map((s) => {
+                            const snapLabel =
+                              lang === 'en' ? (ERA_SNAPSHOT_LABELS_EN[s.year] ?? s.label) : s.label;
+                            return (
+                              <tr key={s.year} className="hover:bg-[#f5efe3]/70">
+                                <td className="px-3 py-1.5 font-medium text-[#2c241d]">
+                                  {snapLabel} ({formatYearCompact(s.year, lang)})
+                                </td>
+                                <td className="px-3 py-1.5 text-right font-mono">
+                                  {s.prefPolygonCount}
+                                </td>
+                                <td className="px-3 py-1.5 text-right font-mono">
+                                  {s.prefPointCount}
+                                </td>
+                                <td className="px-3 py-1.5 text-right font-mono">
+                                  {s.countyPointCount}
+                                </td>
+                                <td className="px-3 py-1.5 text-right font-mono">
+                                  {s.townPointCount ? s.townPointCount.toLocaleString() : '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -289,10 +324,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
                   <div className="pt-3.5 border-t border-[#8b7355]/15">
                     <h4 className="text-xs font-semibold text-[#6b4c2a] mb-1.5 flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 text-[#9e3b2e]" />
-                      已知覆盖局限与说明
+                      {t.about.limitationsTitle}
                     </h4>
                     <ul className="list-disc pl-5 space-y-1 text-xs text-[#4a3e33]">
-                      {report.limitations.map((item, idx) => (
+                      {limitations.map((item, idx) => (
                         <li key={idx}>{item}</li>
                       ))}
                     </ul>
@@ -306,10 +341,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
               <Code2 className="w-4 h-4 text-[#9e3b2e]" />
-              开源声明
+              {t.about.sectionOpenSource}
             </h3>
             <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-3.5 text-xs text-[#4a3e33]">
-              <MarkdownBlocks blocks={README_SECTIONS['开源声明'] ?? []} />
+              <MarkdownBlocks blocks={openSourceBlocks} />
             </div>
           </section>
         </div>

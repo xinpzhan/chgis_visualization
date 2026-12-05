@@ -1,4 +1,5 @@
 import type { HistoricalPlace } from '../types';
+import { sanitizeChgisPinyin } from '../i18n/placeFormat';
 
 export type TownYear = 1820 | 1911;
 
@@ -92,7 +93,7 @@ export function buildTownGeoJSON(tuples: TownTuple[]): GeoJSON.FeatureCollection
     features[i] = {
       type: 'Feature',
       id: i,
-      properties: { i, n: t[1] },
+      properties: { i, n: t[1], py: sanitizeChgisPinyin(t[3]) },
       geometry: {
         type: 'Point',
         coordinates: [t[4], t[5]],

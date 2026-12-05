@@ -1,9 +1,10 @@
-import type { HistoricalPlace, PlaceLayer } from '../types';
+import type { HistoricalPlace, Language, PlaceLayer } from '../types';
 import {
   type TownTuple,
   type TownYear,
   townTupleToPlace,
 } from '../data/townsStore';
+import { translatePlaceType } from '../i18n/placeTypes';
 
 export interface SearchMatch {
   place: HistoricalPlace;
@@ -12,17 +13,104 @@ export interface SearchMatch {
   matchedByModern: boolean;
 }
 
-const DEFAULT_LAYER_TYPE_LABEL: Record<PlaceLayer, string> = {
-  prefecture: '州府',
-  county: '县',
-  town: '村镇',
-};
-
 /**
  * Returns a human-readable administrative type label with a layer-appropriate fallback.
  */
-export function getPlaceTypeLabel(type: string | undefined, layer: PlaceLayer): string {
-  return type || DEFAULT_LAYER_TYPE_LABEL[layer];
+export function getPlaceTypeLabel(
+  type: string | undefined,
+  layer: PlaceLayer,
+  lang: Language = 'zh'
+): string {
+  return translatePlaceType(type, layer, lang);
+}
+
+function normalizePinyin(str: string): string {
+  return str.toLowerCase().replace(/['’\-\s]+/g, '');
+}
+
+const MODERN_EN_TO_ZH: ReadonlyArray<readonly [string, string]> = [
+  ['inner mongolia', '内蒙古'],
+  ['neimenggu', '内蒙古'],
+  ['shaanxi', '陕西'],
+  ['shanxi', '山西'],
+  ['hebei', '河北'],
+  ['henan', '河南'],
+  ['shandong', '山东'],
+  ['jiangsu', '江苏'],
+  ['zhejiang', '浙江'],
+  ['anhui', '安徽'],
+  ['jiangxi', '江西'],
+  ['fujian', '福建'],
+  ['guangdong', '广东'],
+  ['guangxi', '广西'],
+  ['hunan', '湖南'],
+  ['hubei', '湖北'],
+  ['sichuan', '四川'],
+  ['yunnan', '云南'],
+  ['guizhou', '贵州'],
+  ['gansu', '甘肃'],
+  ['qinghai', '青海'],
+  ['ningxia', '宁夏'],
+  ['xinjiang', '新疆'],
+  ['tibet', '西藏'],
+  ['xizang', '西藏'],
+  ['liaoning', '辽宁'],
+  ['jilin', '吉林'],
+  ['heilongjiang', '黑龙江'],
+  ['hainan', '海南'],
+  ['taiwan', '台湾'],
+  ['beijing', '北京'],
+  ['shanghai', '上海'],
+  ['tianjin', '天津'],
+  ['chongqing', '重庆'],
+  ["xi'an", '西安'],
+  ['xian', '西安'],
+  ['hangzhou', '杭州'],
+  ['nanjing', '南京'],
+  ['chengdu', '成都'],
+  ['luoyang', '洛阳'],
+  ['kaifeng', '开封'],
+  ['suzhou', '苏州'],
+  ['guangzhou', '广州'],
+  ['wuhan', '武汉'],
+  ['changsha', '长沙'],
+  ['taiyuan', '太原'],
+  ['jinan', '济南'],
+  ['fuzhou', '福州'],
+  ['kunming', '昆明'],
+  ['lhasa', '拉萨'],
+  ['urumqi', '乌鲁木齐'],
+  ['shenyang', '沈阳'],
+  ['harbin', '哈尔滨'],
+  ['zhengzhou', '郑州'],
+  ['hefei', '合肥'],
+  ['nanchang', '南昌'],
+  ['guiyang', '贵阳'],
+  ['lanzhou', '兰州'],
+  ['nanning', '南宁'],
+  ['xining', '西宁'],
+  ['yinchuan', '银川'],
+  ['hohhot', '呼和浩特'],
+  ['changchun', '长春'],
+  ['shijiazhuang', '石家庄'],
+  ['ningbo', '宁波'],
+  ['yangzhou', '扬州'],
+  ['xuzhou', '徐州'],
+  ['datong', '大同'],
+  ['dunhuang', '敦煌'],
+  ['kashgar', '喀什'],
+];
+
+function getModernZhAliases(qNorm: string): string[] {
+  if (qNorm.length < 3 || !/^[a-z]+$/.test(qNorm)) return [];
+  const zhTokens: string[] = [];
+  for (const [enKey, zh] of MODERN_EN_TO_ZH) {
+    const keyNorm = normalizePinyin(enKey);
+    if (keyNorm === qNorm || (qNorm.length >= 4 && keyNorm.startsWith(qNorm))) {
+      if (!zhTokens.includes(zh)) zhTokens.push(zh);
+    }
+  }
+  return zhTokens;
 }
 
 /**
@@ -38,6 +126,8 @@ export function searchPlaces(
 ): SearchMatch[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
+  const qNorm = normalizePinyin(q);
+  const modernZhAliases = getModernZhAliases(qNorm);
 
   const matches: SearchMatch[] = [];
 
@@ -46,22 +136,40 @@ export function searchPlaces(
     const nameLower = p.name.toLowerCase();
     const tradLower = p.nameTrad.toLowerCase();
     const pyLower = p.namePy.toLowerCase();
+    const pyNorm = normalizePinyin(p.namePy);
     const presLower = (p.presLoc ?? '').toLowerCase();
     const modernShortLower = (p.modernShort ?? '').toLowerCase();
 
     let score = 0;
     let matchedByModern = false;
 
-    if (nameLower === q || tradLower === q || pyLower === q) {
+    if (nameLower === q || tradLower === q || pyLower === q || (qNorm && pyNorm === qNorm)) {
       score = 100;
-    } else if (nameLower.startsWith(q) || tradLower.startsWith(q) || pyLower.startsWith(q)) {
+    } else if (
+      nameLower.startsWith(q) ||
+      tradLower.startsWith(q) ||
+      pyLower.startsWith(q) ||
+      (qNorm && pyNorm.startsWith(qNorm))
+    ) {
       score = 70;
-    } else if (nameLower.includes(q) || tradLower.includes(q) || pyLower.includes(q)) {
+    } else if (
+      nameLower.includes(q) ||
+      tradLower.includes(q) ||
+      pyLower.includes(q) ||
+      (qNorm.length >= 2 && pyNorm.includes(qNorm))
+    ) {
       score = 40;
     } else if (modernShortLower && (modernShortLower === q || modernShortLower.startsWith(q))) {
       score = 52;
       matchedByModern = true;
     } else if (presLower && presLower.includes(q)) {
+      score = 28;
+      matchedByModern = true;
+    } else if (
+      modernZhAliases.length > 0 &&
+      p.presLoc &&
+      modernZhAliases.some((zh) => p.presLoc!.includes(zh))
+    ) {
       score = 28;
       matchedByModern = true;
     } else {
@@ -77,7 +185,7 @@ export function searchPlaces(
   }
 
   // Scan loaded 1820/1911 village tuples without allocating HistoricalPlace objects until top-N selection
-  const isAscii = /^[a-z0-9\s'-]+$/i.test(q);
+  const isAscii = /^[a-z0-9\s'’-]+$/i.test(q);
   const townCandidates: Array<{
     townYr: TownYear;
     idx: number;
@@ -109,12 +217,21 @@ export function searchPlaces(
         score = 35;
       } else if (isAscii && t[3]) {
         const pyLower = t[3].toLowerCase();
-        if (pyLower === q) score = 95;
-        else if (pyLower.startsWith(q)) score = 65;
-        else if (pyLower.includes(q)) score = 35;
+        const pyNorm = normalizePinyin(t[3]);
+        if (pyLower === q || (qNorm && pyNorm === qNorm)) score = 95;
+        else if (pyLower.startsWith(q) || (qNorm && pyNorm.startsWith(qNorm))) score = 65;
+        else if (pyLower.includes(q) || (qNorm.length >= 2 && pyNorm.includes(qNorm))) score = 35;
       }
 
       if (score === 0 && q.length >= 2 && t[7] && t[7].includes(q)) {
+        score = 22;
+        matchedByModern = true;
+      } else if (
+        score === 0 &&
+        modernZhAliases.length > 0 &&
+        t[7] &&
+        modernZhAliases.some((zh) => t[7].includes(zh))
+      ) {
         score = 22;
         matchedByModern = true;
       }
