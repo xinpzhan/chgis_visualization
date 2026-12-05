@@ -149,21 +149,20 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
 
         <div className="p-5 space-y-5 text-sm leading-relaxed">
           {/* 1. Site Positioning */}
-          <section className="space-y-1.5">
+          <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-[#9e3b2e]" />
+              <BookOpen className="w-4 h-4 text-[#9e3b2e] shrink-0" />
               {t.about.sectionPositioning}
             </h3>
-            <MarkdownBlocks
-              blocks={positioningBlocks}
-              paragraphClassName="text-xs sm:text-sm text-[#4a3e33]"
-            />
+            <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 text-xs text-[#3f342a] leading-relaxed">
+              <MarkdownBlocks blocks={positioningBlocks} />
+            </div>
           </section>
 
           {/* 2. Origin Story of CHGIS */}
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
-              <History className="w-4 h-4 text-[#9e3b2e]" />
+              <History className="w-4 h-4 text-[#9e3b2e] shrink-0" />
               {t.about.sectionOrigin}
             </h3>
             <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 space-y-2.5 text-xs text-[#3f342a] leading-relaxed">
@@ -174,10 +173,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           {/* 3. Data Sources */}
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
-              <Database className="w-4 h-4 text-[#9e3b2e]" />
+              <Database className="w-4 h-4 text-[#9e3b2e] shrink-0" />
               {t.about.sectionSources}
             </h3>
-            <div className="rounded-xl bg-[#f3ecde] border border-[#8b7355]/20 p-3.5 space-y-2.5 text-xs text-[#4a3e33]">
+            <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 space-y-2.5 text-xs text-[#4a3e33]">
               <MarkdownBlocks
                 blocks={sourcesBlocks}
                 listClassName="list-disc pl-4 space-y-1 text-[#4a3e33]"
@@ -196,24 +195,23 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           </section>
 
           {/* 4. Prominent Non-Territorial Disclaimer */}
-          <section
-            aria-label={t.about.sectionDisclaimerAria}
-            className="rounded-xl bg-[#9e3b2e]/8 border border-[#9e3b2e]/30 border-l-4 border-l-[#9e3b2e] p-4 space-y-2"
-          >
+          <section aria-label={t.about.sectionDisclaimerAria} className="space-y-2">
             <h3 className="font-semibold text-[#9e3b2e] flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <ShieldAlert className="w-4 h-4 text-[#9e3b2e] shrink-0" />
               {t.about.sectionDisclaimer}
             </h3>
-            <MarkdownBlocks
-              blocks={disclaimerBlocks}
-              listClassName="list-disc pl-5 space-y-1.5 text-xs text-[#3b2f26] leading-relaxed"
-            />
+            <div className="rounded-xl bg-[#9e3b2e]/8 border border-[#9e3b2e]/30 border-l-4 border-l-[#9e3b2e] p-4">
+              <MarkdownBlocks
+                blocks={disclaimerBlocks}
+                listClassName="list-disc pl-5 space-y-1.5 text-xs text-[#3b2f26] leading-relaxed"
+              />
+            </div>
           </section>
 
           {/* 5. Coverage & Limitations */}
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#5a7d4c]" />
+              <CheckCircle2 className="w-4 h-4 text-[#5a7d4c] shrink-0" />
               {t.about.sectionCoverage}
             </h3>
             <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 space-y-4">
@@ -340,10 +338,10 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, report })
           {/* 6. Open Source Declaration */}
           <section className="space-y-2">
             <h3 className="font-semibold text-[#2c241d] flex items-center gap-1.5">
-              <Code2 className="w-4 h-4 text-[#9e3b2e]" />
+              <Code2 className="w-4 h-4 text-[#9e3b2e] shrink-0" />
               {t.about.sectionOpenSource}
             </h3>
-            <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-3.5 text-xs text-[#4a3e33]">
+            <div className="rounded-xl bg-[#f3ecde]/80 border border-[#8b7355]/25 p-4 text-xs text-[#4a3e33]">
               <MarkdownBlocks blocks={openSourceBlocks} />
             </div>
           </section>
