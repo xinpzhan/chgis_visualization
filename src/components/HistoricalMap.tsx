@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { Compass, Loader2 } from 'lucide-react';
 import type { FlyToTarget, HistoricalPlace, HoverTip } from '../types';
+import type { DecodedBootstrapData, DecodedFullMapData } from '../data/chgisStore';
 import {
   type TownTuple,
   type TownYear,
@@ -28,6 +29,7 @@ import {
   applyMapLanguage,
   applySelectedPlaceHighlight,
   applyYearFilters,
+  updateHistoricalSources,
 } from '../map/mapLayers';
 import {
   featureToHoverTip,
@@ -45,6 +47,9 @@ import { translatePlaceType } from '../i18n/placeTypes';
 
 interface HistoricalMapProps {
   year: number;
+  bootstrapData: DecodedBootstrapData | null;
+  fullMapData: DecodedFullMapData | null;
+  historyLoading: boolean;
   selectedPlace: HistoricalPlace | null;
   flyToTarget: FlyToTarget | null;
   placeNameToPy: Map<string, string>;
@@ -54,6 +59,9 @@ interface HistoricalMapProps {
 
 export const HistoricalMap: React.FC<HistoricalMapProps> = ({
   year,
+  bootstrapData,
+  fullMapData,
+  historyLoading,
   selectedPlace,
   flyToTarget,
   placeNameToPy,
@@ -63,23 +71,47 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
   const { lang, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const styleLoadedRef = useRef(false);
   const loadedRef = useRef(false);
+  const hydratedFullDataRef = useRef<DecodedFullMapData | null>(null);
   const hoveredPrefIdRef = useRef<string | number | null>(null);
+  const hoverRafRef = useRef<number | null>(null);
+  const pendingMousePointRef = useRef<maplibregl.Point | null>(null);
   const loadedTownYearsRef = useRef<Set<TownYear>>(new Set());
   const loadingTownYearsRef = useRef<Set<TownYear>>(new Set());
   const townTuplesRef = useRef<Partial<Record<TownYear, TownTuple[]>>>({});
   const [isTiltedOrRotated, setIsTiltedOrRotated] = useState(false);
+  const [currentZoom, setCurrentZoom] = useState(4);
   const [loadingTownYear, setLoadingTownYear] = useState<TownYear | null>(null);
   const [hoverTip, setHoverTip] = useState<HoverTip | null>(null);
 
   const onSelectPlaceRef = useRef(onSelectPlace);
   onSelectPlaceRef.current = onSelectPlace;
 
+  const onMapReadyRef = useRef(onMapReady);
+  onMapReadyRef.current = onMapReady;
+
+  const bootstrapDataRef = useRef(bootstrapData);
+  bootstrapDataRef.current = bootstrapData;
+
+  const fullMapDataRef = useRef(fullMapData);
+  fullMapDataRef.current = fullMapData;
+
   const yearRef = useRef(year);
   yearRef.current = year;
 
   const langRef = useRef(lang);
   langRef.current = lang;
+
+  const clearHoveredPolygon = useCallback((map: maplibregl.Map | null) => {
+    if (map && hoveredPrefIdRef.current !== null) {
+      map.setFeatureState(
+        { source: 'pref-polygons', id: hoveredPrefIdRef.current },
+        { hover: false }
+      );
+    }
+    hoveredPrefIdRef.current = null;
+  }, []);
 
   const ensureTownYearLoaded = useCallback((map: maplibregl.Map, townYear: TownYear) => {
     if (
@@ -115,6 +147,46 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
       });
   }, []);
 
+  const initHistoricalLayers = useCallback(() => {
+    const map = mapRef.current;
+    const boot = bootstrapDataRef.current;
+    if (!map || !styleLoadedRef.current || !boot || loadedRef.current) {
+      return;
+    }
+
+    const full = fullMapDataRef.current;
+    const yr = yearRef.current;
+
+    addHistoricalSourcesAndLayers(
+      map,
+      yr,
+      langRef.current,
+      full
+        ? {
+            prefPolygons: full.allPrefPolygons,
+            prefPoints: full.allPrefPoints,
+            countyPoints: full.countyPoints,
+          }
+        : {
+            prefPolygons: boot.prefPolygons,
+            prefPoints: boot.prefPoints,
+          }
+    );
+
+    if (full) {
+      hydratedFullDataRef.current = full;
+    }
+
+    loadedRef.current = true;
+    setCurrentZoom(map.getZoom());
+
+    if (isTownYear(yr) && map.getZoom() >= TOWN_LOAD_MIN_ZOOM) {
+      ensureTownYearLoaded(map, yr);
+    }
+
+    onMapReadyRef.current();
+  }, [ensureTownYearLoaded]);
+
   const handleResetTopDown = useCallback(() => {
     mapRef.current?.easeTo({
       pitch: 0,
@@ -147,24 +219,16 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
     );
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'top-right');
 
-    const clearHoveredPolygon = () => {
-      if (hoveredPrefIdRef.current !== null) {
-        map.setFeatureState(
-          { source: 'pref-polygons', id: hoveredPrefIdRef.current },
-          { hover: false }
-        );
-        hoveredPrefIdRef.current = null;
-      }
-    };
-
     const syncCameraOrientation = () => {
       const tiltedOrRotated = map.getPitch() > 0.5 || Math.abs(map.getBearing()) > 0.5;
       setIsTiltedOrRotated((prev) => (prev === tiltedOrRotated ? prev : tiltedOrRotated));
     };
 
     const handleZoomEnd = () => {
+      const z = map.getZoom();
+      setCurrentZoom((prev) => (Math.abs(prev - z) < 0.05 ? prev : z));
       const yr = yearRef.current;
-      if (isTownYear(yr) && map.getZoom() >= TOWN_LOAD_MIN_ZOOM) {
+      if (isTownYear(yr) && z >= TOWN_LOAD_MIN_ZOOM) {
         ensureTownYearLoaded(map, yr);
       }
     };
@@ -183,112 +247,168 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
       return { yr, idx, tuple };
     };
 
+    const processHoverHit = () => {
+      hoverRafRef.current = null;
+      const point = pendingMousePointRef.current;
+      if (!point || !loadedRef.current) return;
+
+      const activePointLayers = INTERACTIVE_POINT_LAYERS.filter((id) => map.getLayer(id));
+      const pointHits =
+        activePointLayers.length > 0
+          ? map.queryRenderedFeatures(point, { layers: activePointLayers })
+          : [];
+      const pgnHits = map.getLayer('pref-fill')
+        ? map.queryRenderedFeatures(point, { layers: ['pref-fill'] })
+        : [];
+
+      if (pgnHits.length > 0 && pgnHits[0].id !== undefined) {
+        const featId = pgnHits[0].id;
+        if (hoveredPrefIdRef.current !== null && hoveredPrefIdRef.current !== featId) {
+          map.setFeatureState(
+            { source: 'pref-polygons', id: hoveredPrefIdRef.current },
+            { hover: false }
+          );
+        }
+        hoveredPrefIdRef.current = featId;
+        map.setFeatureState({ source: 'pref-polygons', id: featId }, { hover: true });
+      } else {
+        clearHoveredPolygon(map);
+      }
+
+      if (pointHits.length > 0) {
+        const hit = pointHits[0];
+        const layer = hit.layer.id.startsWith('county') ? 'county' : 'prefecture';
+        map.getCanvas().style.cursor = 'pointer';
+        const tip = featureToHoverTip(hit, point, layer);
+        if (tip) setHoverTip(tip);
+        return;
+      }
+
+      const townHit = queryActiveTownHit(point);
+      if (townHit) {
+        map.getCanvas().style.cursor = 'pointer';
+        setHoverTip(townTupleToHoverTip(townHit.tuple, point));
+        return;
+      }
+
+      if (pgnHits.length > 0) {
+        map.getCanvas().style.cursor = 'pointer';
+        const tip = featureToHoverTip(pgnHits[0], point, 'prefecture');
+        if (tip) setHoverTip(tip);
+        return;
+      }
+
+      map.getCanvas().style.cursor = '';
+      setHoverTip(null);
+    };
+
+    const handleMouseMove = (e: maplibregl.MapMouseEvent) => {
+      if (!loadedRef.current) return;
+      pendingMousePointRef.current = e.point;
+      if (hoverRafRef.current === null) {
+        hoverRafRef.current = window.requestAnimationFrame(processHoverHit);
+      }
+    };
+
+    const handleMouseLeave = () => {
+      if (hoverRafRef.current !== null) {
+        window.cancelAnimationFrame(hoverRafRef.current);
+        hoverRafRef.current = null;
+      }
+      pendingMousePointRef.current = null;
+      clearHoveredPolygon(map);
+      map.getCanvas().style.cursor = '';
+      setHoverTip(null);
+    };
+
+    const handleClick = (e: maplibregl.MapMouseEvent) => {
+      if (!loadedRef.current) return;
+      const activePointLayers = INTERACTIVE_POINT_LAYERS.filter((id) => map.getLayer(id));
+      const pointHits =
+        activePointLayers.length > 0
+          ? map.queryRenderedFeatures(e.point, { layers: activePointLayers })
+          : [];
+      if (pointHits.length > 0) {
+        onSelectPlaceRef.current(pointFeatureToPlace(pointHits[0]));
+        return;
+      }
+
+      const townHit = queryActiveTownHit(e.point);
+      if (townHit) {
+        onSelectPlaceRef.current(townTupleToPlace(townHit.tuple, townHit.yr, townHit.idx));
+        return;
+      }
+
+      const pgnHits = map.getLayer('pref-fill')
+        ? map.queryRenderedFeatures(e.point, { layers: ['pref-fill'] })
+        : [];
+      if (pgnHits.length > 0) {
+        onSelectPlaceRef.current(polygonFeatureToPlace(pgnHits[0], e.lngLat));
+      }
+    };
+
     map.on('pitch', syncCameraOrientation);
     map.on('rotate', syncCameraOrientation);
     map.on('moveend', syncCameraOrientation);
     map.on('zoomend', handleZoomEnd);
+    map.on('mousemove', handleMouseMove);
+    map.on('click', handleClick);
+    map.getCanvas().addEventListener('mouseleave', handleMouseLeave);
 
-    map.on('load', () => {
-      const yr = yearRef.current;
-      addHistoricalSourcesAndLayers(map, yr, langRef.current);
-
-      // Unified hover interaction prioritizing point seats over prefecture polygons
-      map.on('mousemove', (e) => {
-        const activePointLayers = INTERACTIVE_POINT_LAYERS.filter((id) => map.getLayer(id));
-        const pointHits = map.queryRenderedFeatures(e.point, { layers: activePointLayers });
-        const pgnHits = map.getLayer('pref-fill')
-          ? map.queryRenderedFeatures(e.point, { layers: ['pref-fill'] })
-          : [];
-
-        if (pgnHits.length > 0 && pgnHits[0].id !== undefined) {
-          const featId = pgnHits[0].id;
-          if (hoveredPrefIdRef.current !== null && hoveredPrefIdRef.current !== featId) {
-            map.setFeatureState(
-              { source: 'pref-polygons', id: hoveredPrefIdRef.current },
-              { hover: false }
-            );
-          }
-          hoveredPrefIdRef.current = featId;
-          map.setFeatureState({ source: 'pref-polygons', id: featId }, { hover: true });
-        } else {
-          clearHoveredPolygon();
-        }
-
-        if (pointHits.length > 0) {
-          const hit = pointHits[0];
-          const layer = hit.layer.id.startsWith('county') ? 'county' : 'prefecture';
-          map.getCanvas().style.cursor = 'pointer';
-          const tip = featureToHoverTip(hit, e.point, layer);
-          if (tip) setHoverTip(tip);
-          return;
-        }
-
-        const townHit = queryActiveTownHit(e.point);
-        if (townHit) {
-          map.getCanvas().style.cursor = 'pointer';
-          setHoverTip(townTupleToHoverTip(townHit.tuple, e.point));
-          return;
-        }
-
-        if (pgnHits.length > 0) {
-          map.getCanvas().style.cursor = 'pointer';
-          const tip = featureToHoverTip(pgnHits[0], e.point, 'prefecture');
-          if (tip) setHoverTip(tip);
-          return;
-        }
-
-        map.getCanvas().style.cursor = '';
-        setHoverTip(null);
-      });
-
-      map.getCanvas().addEventListener('mouseleave', () => {
-        clearHoveredPolygon();
-        map.getCanvas().style.cursor = '';
-        setHoverTip(null);
-      });
-
-      // Unified click handler prioritizing pref/county points, then town points, then polygons
-      map.on('click', (e) => {
-        const activePointLayers = INTERACTIVE_POINT_LAYERS.filter((id) => map.getLayer(id));
-        const pointHits = map.queryRenderedFeatures(e.point, { layers: activePointLayers });
-        if (pointHits.length > 0) {
-          onSelectPlaceRef.current(pointFeatureToPlace(pointHits[0]));
-          return;
-        }
-
-        const townHit = queryActiveTownHit(e.point);
-        if (townHit) {
-          onSelectPlaceRef.current(townTupleToPlace(townHit.tuple, townHit.yr, townHit.idx));
-          return;
-        }
-
-        const pgnHits = map.queryRenderedFeatures(e.point, { layers: ['pref-fill'] });
-        if (pgnHits.length > 0) {
-          onSelectPlaceRef.current(polygonFeatureToPlace(pgnHits[0], e.lngLat));
-        }
-      });
-
-      loadedRef.current = true;
-      if (isTownYear(yr) && map.getZoom() >= TOWN_LOAD_MIN_ZOOM) {
-        ensureTownYearLoaded(map, yr);
-      }
-      onMapReady();
+    // Use style.load so CHGIS vector layers mount immediately without waiting for remote ArcGIS tiles.
+    map.on('style.load', () => {
+      styleLoadedRef.current = true;
+      initHistoricalLayers();
     });
 
     mapRef.current = map;
 
     return () => {
+      if (hoverRafRef.current !== null) {
+        window.cancelAnimationFrame(hoverRafRef.current);
+        hoverRafRef.current = null;
+      }
+      pendingMousePointRef.current = null;
+      styleLoadedRef.current = false;
       loadedRef.current = false;
+      hydratedFullDataRef.current = null;
+      hoveredPrefIdRef.current = null;
       loadedTownYearsRef.current.clear();
       loadingTownYearsRef.current.clear();
+      map.getCanvas().removeEventListener('mouseleave', handleMouseLeave);
       map.off('pitch', syncCameraOrientation);
       map.off('rotate', syncCameraOrientation);
       map.off('moveend', syncCameraOrientation);
       map.off('zoomend', handleZoomEnd);
+      map.off('mousemove', handleMouseMove);
+      map.off('click', handleClick);
       map.remove();
       mapRef.current = null;
     };
-  }, [onMapReady, ensureTownYearLoaded]);
+  }, [clearHoveredPolygon, ensureTownYearLoaded, initHistoricalLayers]);
+
+  // Coordinate mounting when bootstrapData arrives after style.load
+  useEffect(() => {
+    if (bootstrapData) {
+      initHistoricalLayers();
+    }
+  }, [bootstrapData, initHistoricalLayers]);
+
+  // Hydrate full historical polygons, prefecture seats, and county seats after background fetch completes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loadedRef.current || !fullMapData || hydratedFullDataRef.current === fullMapData) {
+      return;
+    }
+
+    clearHoveredPolygon(map);
+    updateHistoricalSources(map, {
+      prefPolygons: fullMapData.allPrefPolygons,
+      prefPoints: fullMapData.allPrefPoints,
+      countyPoints: fullMapData.countyPoints,
+    });
+    hydratedFullDataRef.current = fullMapData;
+  }, [fullMapData, clearHoveredPolygon]);
 
   // Update GPU filters instantaneously whenever `year` changes
   useEffect(() => {
@@ -343,6 +463,9 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
     });
   }, [flyToTarget]);
 
+  const showHistoryPill =
+    loadingTownYear === null && historyLoading && (year !== 1911 || currentZoom >= 7);
+
   return (
     <div className="relative w-full h-full">
       <div ref={containerRef} className="w-full h-full" />
@@ -351,6 +474,13 @@ export const HistoricalMap: React.FC<HistoricalMapProps> = ({
         <div className="pointer-events-none fixed bottom-[142px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#8b7355]/30 bg-[#faf6ee]/95 backdrop-blur-md shadow-md text-xs text-[#4a3e33]">
           <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e]" />
           <span>{t.map.loadingTowns(loadingTownYear)}</span>
+        </div>
+      )}
+
+      {showHistoryPill && (
+        <div className="pointer-events-none fixed bottom-[142px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#8b7355]/30 bg-[#faf6ee]/95 backdrop-blur-md shadow-md text-xs text-[#4a3e33]">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e]" />
+          <span>{t.map.loadingHistory}</span>
         </div>
       )}
 

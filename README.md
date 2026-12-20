@@ -22,7 +22,7 @@
 - **CHGIS v6 1820 / 1911 年静态时间切片（Time Slices）**：CHGIS 针对清嘉庆二十五年（1820）与清末宣统三年（1911）编制的两个全国高精度基准断面，补充边疆政区多边形与治所。
 - **CHGIS 官方历史地名辞典（TGAZ，Temporal Gazetteer）**：CHGIS 项目自带的官方地名辞典档案（非外部第三方库），用于补充高阶/边疆建制记录及 1820 / 1911 年的 4.8 万余个底层村镇微点。
 
-**自然地形底图**：采用 Esri World Physical 与 World Hillshade 自然地形及山体阴影瓦片作为视觉底图，不叠加当代行政区划与国界线。
+**自然地形底图**：采用自托管的 Natural Earth（CC0）离线地形瓦片（缩放级别 0–6）与 Esri World Physical / World Hillshade 在线高缩放细节瓦片作为视觉底图，不叠加当代行政区划与国界线。
 
 ## 免责声明
 

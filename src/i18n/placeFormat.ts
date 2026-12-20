@@ -24,8 +24,9 @@ export function isPresLocTranslatorReady(): boolean {
 }
 
 /**
- * Official CHGIS Pinyin for the 15 frontier/pasture/league parent units defined in pref_polygons.geojson
- * that do not appear in search_index.json.
+ * Official CHGIS Pinyin for the 15 frontier/pasture/league parent units defined in the compact
+ * polygon bundles (`bootstrap_1911.json` / `history_polygons.json`) that do not appear in the
+ * prefecture/county point datasets (`history_pref_points.json` / `county_points.json`).
  */
 export const FRONTIER_PARENT_PY: Record<string, string> = {
   乌兰察布盟: 'Wulanchabu Meng',

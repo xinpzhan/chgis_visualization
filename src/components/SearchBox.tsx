@@ -20,6 +20,7 @@ import {
 
 interface SearchBoxProps {
   places: HistoricalPlace[];
+  historyLoading: boolean;
   placeNameToPy: Map<string, string>;
   year: number;
   onSelectPlace: (place: HistoricalPlace) => void;
@@ -27,6 +28,7 @@ interface SearchBoxProps {
 
 export const SearchBox: React.FC<SearchBoxProps> = ({
   places,
+  historyLoading,
   placeNameToPy,
   year,
   onSelectPlace,
@@ -166,9 +168,15 @@ export const SearchBox: React.FC<SearchBoxProps> = ({
         <div className="absolute left-0 right-0 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-[#8b7355]/30 bg-[#faf6ee]/98 backdrop-blur-md shadow-[0_10px_30px_rgba(44,36,29,0.18)] divide-y divide-[#8b7355]/15 z-30">
           {results.length === 0 ? (
             <div className="px-4 py-3.5 text-xs text-[#7c6b5b] flex items-center gap-2">
-              {loadingTowns && <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e] shrink-0" />}
+              {(loadingTowns || historyLoading) && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#9e3b2e] shrink-0" />
+              )}
               <span>
-                {loadingTowns ? t.search.loadingTowns(query) : t.search.noResults(query)}
+                {historyLoading
+                  ? t.search.loadingHistory(query)
+                  : loadingTowns
+                    ? t.search.loadingTowns(query)
+                    : t.search.noResults(query)}
               </span>
             </div>
           ) : (

@@ -113,6 +113,39 @@ function getModernZhAliases(qNorm: string): string[] {
   return zhTokens;
 }
 
+interface PreparedPlace {
+  place: HistoricalPlace;
+  nameLower: string;
+  tradLower: string;
+  pyLower: string;
+  pyNorm: string;
+  presLower: string;
+  modernShortLower: string;
+}
+
+const preparedPlacesCache = new WeakMap<HistoricalPlace[], PreparedPlace[]>();
+
+function getPreparedPlaces(places: HistoricalPlace[]): PreparedPlace[] {
+  const cached = preparedPlacesCache.get(places);
+  if (cached) return cached;
+
+  const prepared = new Array<PreparedPlace>(places.length);
+  for (let i = 0; i < places.length; i++) {
+    const p = places[i];
+    prepared[i] = {
+      place: p,
+      nameLower: p.name.toLowerCase(),
+      tradLower: p.nameTrad.toLowerCase(),
+      pyLower: p.namePy.toLowerCase(),
+      pyNorm: normalizePinyin(p.namePy),
+      presLower: (p.presLoc ?? '').toLowerCase(),
+      modernShortLower: (p.modernShort ?? '').toLowerCase(),
+    };
+  }
+  preparedPlacesCache.set(places, prepared);
+  return prepared;
+}
+
 /**
  * Searches prefecture/county records and loaded 1820/1911 town tuples,
  * prioritizing exact matches, active historical year, and administrative tier.
@@ -130,15 +163,12 @@ export function searchPlaces(
   const modernZhAliases = getModernZhAliases(qNorm);
 
   const matches: SearchMatch[] = [];
+  const preparedPlaces = getPreparedPlaces(places);
 
-  for (let i = 0; i < places.length; i++) {
-    const p = places[i];
-    const nameLower = p.name.toLowerCase();
-    const tradLower = p.nameTrad.toLowerCase();
-    const pyLower = p.namePy.toLowerCase();
-    const pyNorm = normalizePinyin(p.namePy);
-    const presLower = (p.presLoc ?? '').toLowerCase();
-    const modernShortLower = (p.modernShort ?? '').toLowerCase();
+  for (let i = 0; i < preparedPlaces.length; i++) {
+    const entry = preparedPlaces[i];
+    const p = entry.place;
+    const { nameLower, tradLower, pyLower, pyNorm, presLower, modernShortLower } = entry;
 
     let score = 0;
     let matchedByModern = false;
