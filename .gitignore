@@ -25,3 +25,6 @@ data/tgaz/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local demo / marketing videos
+*.mp4

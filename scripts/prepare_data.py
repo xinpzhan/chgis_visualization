@@ -746,22 +746,21 @@ def write_json_outputs(
     towns_by_year: dict[int, list[list[Any]]],
     report: dict[str, Any],
 ) -> None:
-    """Writes compact GeoJSON and JSON files into `out_dir`."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """Writes compact lossless CHGIS bundles and JSON files into `out_dir`."""
+    try:
+        from optimize_data import write_optimized_outputs
+    except ImportError:
+        from scripts.optimize_data import write_optimized_outputs
 
-    def dump_json(path: Path, obj: Any) -> None:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
-        sz_mb = path.stat().st_size / (1024 * 1024)
-        print(f"Wrote {path} ({sz_mb:.2f} MB)")
-
-    dump_json(out_dir / "pref_polygons.geojson", {"type": "FeatureCollection", "features": pgn_features})
-    dump_json(out_dir / "pref_points.geojson", {"type": "FeatureCollection", "features": collector.pref_features})
-    dump_json(out_dir / "county_points.geojson", {"type": "FeatureCollection", "features": collector.county_features})
-    dump_json(out_dir / "towns_1820.json", towns_by_year.get(1820, []))
-    dump_json(out_dir / "towns_1911.json", towns_by_year.get(1911, []))
-    dump_json(out_dir / "search_index.json", collector.search_index)
-    dump_json(out_dir / "coverage_report.json", report)
+    write_optimized_outputs(
+        out_dir,
+        pgn_features,
+        collector.pref_features,
+        collector.county_features,
+        towns_by_year.get(1820, []),
+        towns_by_year.get(1911, []),
+        report,
+    )
 
 
 def parse_args() -> argparse.Namespace:
