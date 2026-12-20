@@ -90,38 +90,89 @@ export function getTownLabelTextField(lang: Language): maplibregl.ExpressionSpec
 export const DUAL_LABEL_TEXT_FIELD: maplibregl.ExpressionSpecification = getDualLabelTextField('zh');
 
 /**
- * Returns the borderless physical-terrain MapLibre basemap style.
+ * Returns the borderless physical-terrain MapLibre basemap style with self-hosted
+ * Natural Earth offline relief (z=0–6) and high-zoom online Esri terrain detail (z>=6).
  */
 export function createBasemapStyle(): maplibregl.StyleSpecification {
+  // String concatenation only: never wrap MapLibre URL templates in `new URL()` (it encodes `{}` braces).
+  const baseHref =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${import.meta.env.BASE_URL}`
+      : import.meta.env.BASE_URL;
+
   return {
     version: 8,
-    glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+    glyphs: `${baseHref}fonts/{fontstack}/{range}.pbf`,
     sources: {
+      'offline-relief-world': {
+        type: 'raster',
+        tiles: [`${baseHref}tiles/relief/{z}/{x}/{y}.webp`],
+        tileSize: 256,
+        minzoom: 0,
+        maxzoom: 3,
+        attribution:
+          'Terrain: Natural Earth & Esri World Physical / Shaded Relief (No Modern Borders) · Historical Data: Harvard CHGIS v6',
+      },
+      'offline-relief-china': {
+        type: 'raster',
+        tiles: [`${baseHref}tiles/relief/{z}/{x}/{y}.webp`],
+        tileSize: 256,
+        minzoom: 4,
+        maxzoom: 6,
+        bounds: [55, 5, 150, 62],
+      },
       'esri-physical': {
         type: 'raster',
         tiles: [
           'https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}',
+          'https://services.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}',
         ],
         tileSize: 256,
+        minzoom: 6,
         maxzoom: 8,
-        attribution:
-          'Terrain: Esri World Physical & Shaded Relief (No Modern Borders) · Historical Data: Harvard CHGIS v6',
       },
       'esri-hillshade': {
         type: 'raster',
         tiles: [
           'https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
+          'https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
         ],
         tileSize: 256,
+        minzoom: 6,
         maxzoom: 14,
       },
     },
     layers: [
       {
+        id: 'basemap-offline-world',
+        type: 'raster',
+        source: 'offline-relief-world',
+        paint: {
+          'raster-saturation': -0.25,
+          'raster-brightness-min': 0.05,
+          'raster-brightness-max': 0.96,
+          'raster-contrast': -0.05,
+        },
+      },
+      {
+        id: 'basemap-offline-china',
+        type: 'raster',
+        source: 'offline-relief-china',
+        minzoom: 4,
+        paint: {
+          'raster-saturation': -0.25,
+          'raster-brightness-min': 0.05,
+          'raster-brightness-max': 0.96,
+          'raster-contrast': -0.05,
+        },
+      },
+      {
         id: 'basemap-physical',
         type: 'raster',
         source: 'esri-physical',
+        minzoom: 6,
         paint: {
+          'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.0, 6.8, 1.0],
           'raster-saturation': -0.28,
           'raster-brightness-min': 0.04,
           'raster-brightness-max': 0.96,
@@ -132,6 +183,7 @@ export function createBasemapStyle(): maplibregl.StyleSpecification {
         id: 'basemap-relief-detail',
         type: 'raster',
         source: 'esri-hillshade',
+        minzoom: 6,
         paint: {
           'raster-opacity': [
             'interpolate',

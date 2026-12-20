@@ -39,7 +39,7 @@ export const ABOUT_SECTIONS_EN: Record<AboutSectionKey, ReadmeBlock[]> = {
     },
     {
       type: 'paragraph',
-      text: '**Physical Terrain Basemap**: Uses Esri World Physical and World Hillshade natural terrain tiles without overlaying contemporary administrative divisions or national borders.',
+      text: '**Physical Terrain Basemap**: Uses self-hosted Natural Earth (CC0) offline relief tiles (zoom 0–6) paired with Esri World Physical and World Hillshade online tiles (high-zoom detail), without overlaying contemporary administrative divisions or national borders.',
     },
   ],
   disclaimer: [

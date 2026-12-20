@@ -17,6 +17,7 @@ export interface TranslationBundle {
     placeholder: string;
     ariaLabel: string;
     clearLabel: string;
+    loadingHistory: (query: string) => string;
     loadingTowns: (query: string) => string;
     noResults: (query: string) => string;
     modernMatch: string;
@@ -48,6 +49,7 @@ export interface TranslationBundle {
     maxYearLabel: string;
   };
   map: {
+    loadingHistory: string;
     loadingTowns: (year: number) => string;
     resetView: string;
     resetViewTitle: string;
@@ -98,6 +100,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       placeholder: '搜索历史地名或今地名（如 长安、临安、西安）',
       ariaLabel: '搜索历史地名或今地名',
       clearLabel: '清空搜索',
+      loadingHistory: (query: string) => `正在加载完整历代州县索引以匹配「${query}」…`,
       loadingTowns: (query: string) => `正在加载 1820/1911 村镇索引以匹配「${query}」…`,
       noResults: (query: string) => `未找到匹配「${query}」的历史地名`,
       modernMatch: '今地匹配',
@@ -129,6 +132,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       maxYearLabel: '1911',
     },
     map: {
+      loadingHistory: '正在后台加载历代州县数据…',
       loadingTowns: (year: number) => `正在加载 ${year} 年村镇微点…`,
       resetView: '恢复俯视',
       resetViewTitle: '回到垂直俯视视角',
@@ -177,6 +181,8 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       placeholder: "Search historical or modern places (e.g., Chang'an, Lin'an, Xi'an)",
       ariaLabel: 'Search historical or modern places',
       clearLabel: 'Clear search',
+      loadingHistory: (query: string) =>
+        `Loading full historical prefecture & county index to match "${query}"…`,
       loadingTowns: (query: string) =>
         `Loading 1820/1911 village & town index to match "${query}"…`,
       noResults: (query: string) => `No historical places found matching "${query}"`,
@@ -209,6 +215,7 @@ export const TRANSLATIONS: Record<Language, TranslationBundle> = {
       maxYearLabel: '1911',
     },
     map: {
+      loadingHistory: 'Loading full historical prefectures & counties…',
       loadingTowns: (year: number) => `Loading ${year} village & town points…`,
       resetView: 'Reset View',
       resetViewTitle: 'Return to top-down north-up view',

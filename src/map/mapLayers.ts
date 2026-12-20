@@ -15,31 +15,48 @@ import {
   getTownLayerIds,
 } from './mapConfig';
 
+export interface HistoricalSourcesData {
+  prefPolygons: GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon>;
+  prefPoints: GeoJSON.FeatureCollection<GeoJSON.Point>;
+  countyPoints?: GeoJSON.FeatureCollection<GeoJSON.Point>;
+}
+
+const EMPTY_POINTS: GeoJSON.FeatureCollection<GeoJSON.Point> = {
+  type: 'FeatureCollection',
+  features: [],
+};
+
 /**
  * Registers core CHGIS GeoJSON sources and rendering layers on initial map load.
  */
 export function addHistoricalSourcesAndLayers(
   map: maplibregl.Map,
   initialYear: number,
-  lang: Language = 'zh'
+  lang: Language = 'zh',
+  initialData: HistoricalSourcesData
 ): void {
   const timeFilter = createTimeFilter(initialYear);
   const labelTextField = getDualLabelTextField(lang);
-  const baseUrl = import.meta.env.BASE_URL;
 
   map.addSource('pref-polygons', {
     type: 'geojson',
-    data: `${baseUrl}data/pref_polygons.geojson`,
+    data: initialData.prefPolygons,
+    maxzoom: 13,
+    buffer: 64,
   });
 
   map.addSource('pref-points', {
     type: 'geojson',
-    data: `${baseUrl}data/pref_points.geojson`,
+    data: initialData.prefPoints,
+    maxzoom: 13,
+    buffer: 64,
   });
 
   map.addSource('county-points', {
     type: 'geojson',
-    data: `${baseUrl}data/county_points.geojson`,
+    data: initialData.countyPoints ?? EMPTY_POINTS,
+    maxzoom: 13,
+    buffer: 64,
   });
 
   map.addSource('selected-pin', {
@@ -244,6 +261,23 @@ export function addHistoricalSourcesAndLayers(
       'circle-stroke-width': 2.5,
     },
   });
+}
+
+/**
+ * Replaces the GeoJSON data of core prefecture and county sources after background hydration.
+ */
+export function updateHistoricalSources(
+  map: maplibregl.Map,
+  data: HistoricalSourcesData
+): void {
+  const prefPolySrc = map.getSource('pref-polygons') as maplibregl.GeoJSONSource | undefined;
+  if (prefPolySrc) prefPolySrc.setData(data.prefPolygons);
+
+  const prefPtsSrc = map.getSource('pref-points') as maplibregl.GeoJSONSource | undefined;
+  if (prefPtsSrc) prefPtsSrc.setData(data.prefPoints);
+
+  const countyPtsSrc = map.getSource('county-points') as maplibregl.GeoJSONSource | undefined;
+  if (countyPtsSrc && data.countyPoints) countyPtsSrc.setData(data.countyPoints);
 }
 
 /**
